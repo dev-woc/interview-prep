@@ -14,6 +14,9 @@ export default function Home() {
       <p>
         Note: the generated content is placeholder content until the research pipeline lands.
       </p>
+      <p>
+        <a href="/resume">Go to resume intake</a>
+      </p>
       <form action={formAction}>
         <div>
           <label htmlFor="resume">Resume</label>

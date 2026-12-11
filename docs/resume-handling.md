@@ -25,12 +25,13 @@ response body. Nothing about it is written down.
   `resume*.pdf`, `/uploads/`, `/tmp-resume/`) so a stray real resume cannot be
   committed by accident.
 - **Not logged.** The intake path is forbidden from calling `console` by an
-  ESLint `no-console: 'error'` override, with exactly one sanctioned exception:
-  `lib/resume/safe-log.ts`. That logger accepts a fixed struct of scalars
-  (`event`, `bytes`, `characters`, `pages`, `errorCode`) and nothing else, so no
-  call site can widen a log line into something carrying content. **Filenames
-  are treated as content and are never logged** — they routinely contain a
-  person's full name.
+  ESLint `no-console: 'error'` override covering `lib/resume/**`,
+  `app/api/resume/**`, and `app/resume/**`, with exactly one sanctioned
+  exception: `lib/resume/safe-log.ts`. That logger accepts a fixed struct of
+  scalars (`event`, `bytes`, `characters`, `pages`, `errorCode`) and nothing
+  else, so no call site can widen a log line into something carrying content.
+  **Filenames are treated as content and are never logged** — they routinely
+  contain a person's full name.
 - **Not in a URL.** No query parameter, no path segment, no `redirect()` carries
   resume text. Next.js dev and production request logs record method + path +
   status, so anything in a URL is logged by the platform whether or not our code
@@ -59,8 +60,11 @@ nothing means there is nothing to evict and nothing to leak.
 
 Enforcement is mechanical, not aspirational:
 
-- **`npm run lint`** fails on any `console.` call under `lib/resume/**` or
-  `app/api/resume/**`, except `lib/resume/safe-log.ts`.
+- **`npm run lint`** fails on any `console.` call under `lib/resume/**`,
+  `app/api/resume/**`, or `app/resume/**`, except `lib/resume/safe-log.ts`. The
+  client path is covered because the form there holds the extracted text in React
+  state: a stray `console.log(result.text)` would leak the same resume text to
+  the browser console — a different sink, the same disclosure.
 - **`__tests__/resume-privacy.test.ts`** is the canary test. It plants a marker
   string in a resume, sends it through every intake path, and then asserts the
   marker appears in no `console` output, in no file anywhere in the worktree

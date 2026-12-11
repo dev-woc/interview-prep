@@ -14,15 +14,28 @@ milestones. Milestones are tracked as issues in the WAY Linear project.
 
 ## Important: resume handling
 
-Resume content is a runtime input, never committed to this repo. Do
-not add real resume files, extracted resume text, or personal
-candidate data to source control. Treat any resume as request-time
-data only.
+Resume content is runtime input only: never committed to this repo, never
+logged in plaintext by the app. Do not add real resume files, extracted
+resume text, or personal candidate data to source control. Treat any resume
+as request-time data only.
+
+The intake path is `POST /api/resume` (accepts a paste or a `.txt`/`.pdf`
+upload) with the UI at `/resume`, reachable from the home page. It is
+stateless: nothing is written to disk, no database row is created, and the
+extracted text is returned in the response body and held in React state for
+the session.
 
 See [docs/resume-handling.md](docs/resume-handling.md) for the full
 contract: what the intake path accepts, everything it must not do
 (log, write to disk, commit, put content in a URL, put it in browser
 storage), and how each of those is mechanically enforced.
+
+This contract comes from [docs/PRD.md](docs/PRD.md): **§v1 scope** item 6
+("resume content is runtime input only… never committed to source control,
+never logged in plaintext by the app"), **§Data sources** ("Never committed to
+the repo; not logged in plaintext"), and **§Risks → Resume leakage** ("any bug
+that logs, caches, or commits raw resume text is a privacy problem for the
+candidate").
 
 ## Stack
 

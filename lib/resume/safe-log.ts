@@ -1,11 +1,12 @@
 /**
  * The single sanctioned logger for the resume intake path.
  *
- * Everything else under `lib/resume/**` and `app/api/resume/**` is forbidden
- * from calling `console` by an ESLint `no-console: 'error'` override (see
- * `eslint.config.mjs`); this file is the one ignore entry. The point is that
- * the *shape* of a log line is fixed here, so no call site can silently widen
- * it into something that carries resume content.
+ * Everything else under `lib/resume/**`, `app/api/resume/**`, and
+ * `app/resume/**` is forbidden from calling `console` by an ESLint
+ * `no-console: 'error'` override (see `eslint.config.mjs`); this file is the
+ * one ignore entry. The point is that the *shape* of a log line is fixed here,
+ * so no call site can silently widen it into something that carries resume
+ * content.
  *
  * Safe by construction: the signature accepts only a closed struct of scalars.
  * There is no overload, no rest parameter, and no `unknown`/`object` field, so

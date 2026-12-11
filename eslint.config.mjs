@@ -23,7 +23,16 @@ const eslintConfig = defineConfig([
     // `lib/resume/safe-log.ts` is the single sanctioned logger: it accepts a
     // fixed struct of scalars and nothing else, so no call site can widen a log
     // line into something carrying resume content. See docs/resume-handling.md.
-    files: ['app/api/resume/**/*.{ts,tsx}', 'lib/resume/**/*.{ts,tsx}'],
+    //
+    // `app/resume/**` is covered too, not just the server path. The client
+    // component there holds the extracted text in React state, so a stray
+    // `console.log(result.text)` would leak the same resume text to the browser
+    // console — a different sink, the same disclosure.
+    files: [
+      'app/api/resume/**/*.{ts,tsx}',
+      'app/resume/**/*.{ts,tsx}',
+      'lib/resume/**/*.{ts,tsx}',
+    ],
     ignores: ['lib/resume/safe-log.ts'],
     rules: {
       'no-console': 'error',
