@@ -19,3 +19,4 @@ coverage/
 .vercel/
 .vercel
 .env*
+!.env.example
