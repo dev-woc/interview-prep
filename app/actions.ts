@@ -8,6 +8,7 @@ export type GenerateState = { error: string | null };
 
 const MAX_RESUME = 20_000;
 const MAX_FIELD = 200;
+const MAX_EXCERPT = 500;
 
 function readField(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -34,7 +35,11 @@ export async function generatePrepDoc(
 
   let shareToken: string;
   try {
-    const content = buildPlaceholderContent({ resume, role, company });
+    // The share link is unauthenticated and public, so persist the minimum:
+    // a bounded excerpt of the resume, never the full text.
+    const resumeExcerpt =
+      resume.length > MAX_EXCERPT ? `${resume.slice(0, MAX_EXCERPT)}…` : resume;
+    const content = buildPlaceholderContent({ resumeExcerpt, role, company });
     const inserted = await insertPrepDoc(content);
     shareToken = inserted.shareToken;
   } catch {
