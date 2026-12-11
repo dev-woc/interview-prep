@@ -19,6 +19,11 @@ not add real resume files, extracted resume text, or personal
 candidate data to source control. Treat any resume as request-time
 data only.
 
+See [docs/resume-handling.md](docs/resume-handling.md) for the full
+contract: what the intake path accepts, everything it must not do
+(log, write to disk, commit, put content in a URL, put it in browser
+storage), and how each of those is mechanically enforced.
+
 ## Stack
 
 - Next.js (App Router), deployed on Vercel

@@ -20,3 +20,12 @@ coverage/
 .vercel
 .env*
 !.env.example
+
+# Resume scratch. A resume is request-time data and must never be committed
+# (see docs/resume-handling.md). These patterns are targeted rather than broad
+# -- `resume*`/`*.pdf` would also swallow the hand-written test fixture at
+# __tests__/fixtures/minimal-pdf.ts, which is intentionally tracked.
+resume*.txt
+resume*.pdf
+/uploads/
+/tmp-resume/
