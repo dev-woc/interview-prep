@@ -18,4 +18,9 @@ coverage/
 # Vercel
 .vercel/
 .vercel
+
+# Ignore every env file (real or otherwise) ...
 .env*
+# ... except the template, which contains no secrets. This negation MUST come after
+# the `.env*` pattern above, otherwise it is re-ignored.
+!.env.example
