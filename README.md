@@ -22,7 +22,7 @@ data only.
 ## Stack
 
 - Next.js (App Router), deployed on Vercel
-- Neon (Postgres) for any persistence (not wired up yet)
+- Neon (Postgres) for persistence (wired up; see Database below)
 - LLM access via the shared CliProxyAPI pool (not wired up yet)
 - Vitest for tests, ESLint (flat config) for linting
 
@@ -44,7 +44,7 @@ and build on every push and pull request.
 ## Database
 
 Persistence uses Postgres (Neon/Vercel). Set one of these env vars (see
-`env.example` / `.env.example`; copy to `.env.local`):
+`.env.example`; copy to `.env.local`):
 
 - `DATABASE_URL` — e.g. `postgres://user:password@localhost:5432/interview_prep`
 - `POSTGRES_URL` — also accepted (Vercel/Neon); `DATABASE_URL` wins if both are set
