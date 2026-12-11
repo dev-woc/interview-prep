@@ -41,6 +41,35 @@ npm run build      # next build
 CI (`.github/workflows/ci.yml`) runs `npm ci` then lint, typecheck, test,
 and build on every push and pull request.
 
+## Database
+
+Persistence uses Postgres (Neon/Vercel). Set one of these env vars (see
+`env.example` / `.env.example`; copy to `.env.local`):
+
+- `DATABASE_URL` — e.g. `postgres://user:password@localhost:5432/interview_prep`
+- `POSTGRES_URL` — also accepted (Vercel/Neon); `DATABASE_URL` wins if both are set
+
+Apply the schema with:
+
+```bash
+npm run db:migrate
+```
+
+This runs every `db/migrations/*.sql` file in filename order, each in a
+transaction. The SQL is idempotent (`CREATE TABLE IF NOT EXISTS`), so it is
+safe to re-run. The script never prints the connection string.
+
+Note: the migration uses `gen_random_uuid()`, which is built in on
+Postgres 13+. On older versions, run `CREATE EXTENSION IF NOT EXISTS pgcrypto;`
+first.
+
+### Share links
+
+Each generated prep doc gets an unguessable UUIDv4 share token and is
+viewable at `/doc/<token>`. There are no accounts: anyone with the link can
+view the doc, and tokens that are not valid UUIDv4 are rejected without
+querying the database.
+
 ## Contributing
 
 This repo is built incrementally by an autonomous agent pool against
