@@ -238,3 +238,94 @@ describe('researchCompanyRole — grounded results', () => {
     expect(result.notes.join(' ')).toMatch(/failed for 1 of 3 queries/i);
   });
 });
+
+/**
+ * WAY-121 rework: the relevance gate must require every significant word of a
+ * multi-word company name, not just the first word. These pin the three exact
+ * regressions the reviewer found in the pre-rework gate (`companyToken`): a name
+ * starting with a stopword, a name starting with a common generic first word, and
+ * a short name whose first word collides with an unrelated company.
+ */
+describe('researchCompanyRole — relevance gate on multi-word names', () => {
+  it('does not match "The X" on the stopword "the" alone', async () => {
+    const company = 'The Zzyzx Co';
+    // This hit is about an unrelated thing that happens to contain "the" a lot —
+    // the old first-word gate (token = "the") would have let this through.
+    const unrelated: SearchHit = {
+      title: 'The History of the Potato',
+      url: 'https://example.com/the-potato',
+      snippet: 'The potato has been a staple crop since the 18th century in many regions.',
+      publishedDate: null,
+    };
+    const provider: SearchProvider = {
+      name: 'fake',
+      search: vi.fn().mockResolvedValue([unrelated]),
+    };
+
+    const result = await researchCompanyRole({ company, role: ROLE }, provider);
+
+    expect(result.status).toBe('no_info');
+    expect(result.sources).toEqual([]);
+  });
+
+  it('does not match "General Y" on the generic first word "general" alone', async () => {
+    const company = 'General Dynamics';
+    // Unrelated hit about a different "General"-prefixed entity — the old gate
+    // (token = "general") would have accepted this as evidence about Dynamics.
+    const unrelated: SearchHit = {
+      title: 'General Electric reports quarterly earnings',
+      url: 'https://example.com/general-electric',
+      snippet: 'General Electric posted higher revenue this quarter, the company said.',
+      publishedDate: null,
+    };
+    const provider: SearchProvider = {
+      name: 'fake',
+      search: vi.fn().mockResolvedValue([unrelated]),
+    };
+
+    const result = await researchCompanyRole({ company, role: ROLE }, provider);
+
+    expect(result.status).toBe('no_info');
+    expect(result.sources).toEqual([]);
+  });
+
+  it('still accepts a hit that genuinely names every significant word', async () => {
+    const company = 'General Dynamics';
+    const relevant: SearchHit = {
+      title: 'General Dynamics wins defense contract',
+      url: 'https://example.com/general-dynamics',
+      snippet: 'General Dynamics was awarded a new defense contract this year.',
+      publishedDate: null,
+    };
+    const provider: SearchProvider = {
+      name: 'fake',
+      search: vi.fn().mockResolvedValue([relevant]),
+    };
+
+    const result = await researchCompanyRole({ company, role: ROLE }, provider);
+
+    expect(result.status).toBe('ok');
+    expect(result.sources.length).toBe(1);
+  });
+
+  it('does not quote a result about a different "Acme" once the full name is multi-word', async () => {
+    const company = 'Acme Rocket Supply';
+    // A different, unrelated "Acme" business — the old gate (token = "acme") would
+    // have accepted this; the new gate requires "rocket" and "supply" too.
+    const unrelated: SearchHit = {
+      title: 'Acme Brick celebrates its anniversary',
+      url: 'https://example.com/acme-brick',
+      snippet: 'Acme Brick has been manufacturing bricks in Texas for over a century.',
+      publishedDate: null,
+    };
+    const provider: SearchProvider = {
+      name: 'fake',
+      search: vi.fn().mockResolvedValue([unrelated]),
+    };
+
+    const result = await researchCompanyRole({ company, role: ROLE }, provider);
+
+    expect(result.status).toBe('no_info');
+    expect(result.sources).toEqual([]);
+  });
+});

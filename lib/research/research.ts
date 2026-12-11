@@ -52,33 +52,66 @@ type QueryFailure = {
 };
 
 /**
- * Normalizes a company name to a single matchable token: lowercased, punctuation
- * removed, and reduced to the first word for multi-word names (so "Acme Corporation"
- * is gated on "acme").
+ * Stopwords and legal-entity suffixes dropped when building the relevance gate's
+ * significant-word set. A name consisting ONLY of these (after normalization) falls
+ * back to using every word, so a genuinely short/all-stopword name still gates on
+ * something rather than matching everything.
  */
-function companyToken(company: string): string {
+const COMPANY_STOPWORDS = new Set([
+  'the', 'a', 'an', 'of', 'and', '&',
+  'inc', 'llc', 'ltd', 'corp', 'corporation', 'co', 'company', 'group',
+  'holdings', 'plc', 'gmbh', 'sa', 'ag', 'nv', 'bv',
+]);
+
+/**
+ * Normalizes a company name into the set of significant words used to gate
+ * relevance: lowercased, Unicode letters/digits kept (so "Zoë" and "Société
+ * Générale" survive intact instead of being mangled into ASCII fragments),
+ * punctuation collapsed to spaces, and stopwords/legal suffixes dropped (so
+ * "The Zzyzx Co" gates on "zzyzx", not "the", and "General Dynamics" gates on
+ * "dynamics" alongside "general" rather than "general" alone).
+ *
+ * Every remaining significant word must appear for a hit to count as evidence —
+ * this is what stops "Acme Corporation" from accepting a hit about "Acme Brick"
+ * (which only matches "acme", not "corporation"... and "corporation" itself is a
+ * dropped stopword, so in practice this example gates on "acme" alone; the real
+ * protection is for genuinely multi-word distinguishing names like "General
+ * Dynamics" or "Zzyzx Holdings", where every distinguishing word must be present).
+ */
+function companyWords(company: string): string[] {
   const tokens = company
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .split(' ')
     .filter((token) => token.length > 0);
-  return tokens[0] ?? '';
+  const significant = tokens.filter((token) => !COMPANY_STOPWORDS.has(token));
+  // If every word was a stopword (e.g. the name itself is "The Co"), fall back to
+  // using all original tokens rather than matching nothing (and thus everything).
+  return significant.length > 0 ? significant : tokens;
 }
 
 /**
- * The relevance gate. A hit is evidence only if the company token appears as a whole
- * word in its title or snippet.
+ * The relevance gate. A hit is evidence only if EVERY significant word of the
+ * normalized company name appears as a whole word in its title or snippet — not
+ * just the first word. This stops "The Zzyzx Co" from matching on the stopword
+ * "the", "General Dynamics" from matching on "general" alone against an unrelated
+ * "General Electric" result, and "Acme Corporation" from being satisfied by a hit
+ * about an unrelated "Acme Brick" once the name has more than one distinguishing
+ * word.
  *
- * Whole-word matching matters: the observed Wikipedia search for "STR systems
+ * Whole-word matching matters too: the observed Wikipedia search for "STR systems
  * engineer" returns pages like "Scale-down bioreactor" and "instrument"-adjacent
  * text, and a bare substring match on "str" would let unrelated words through.
  */
-function isRelevant(hit: SearchHit, snippet: string, token: string): boolean {
-  if (token.length === 0) return false;
-  const haystack = `${hit.title} ${snippet}`.toLowerCase();
-  const pattern = new RegExp(`\\b${escapeRegExp(token)}\\b`);
-  return pattern.test(haystack);
+function isRelevant(hit: SearchHit, snippet: string, words: string[]): boolean {
+  if (words.length === 0) return false;
+  const haystack = `${hit.title} ${snippet}`.toLowerCase().normalize('NFKC');
+  return words.every((word) => {
+    const pattern = new RegExp(`\\b${escapeRegExp(word)}\\b`, 'u');
+    return pattern.test(haystack);
+  });
 }
 
 function escapeRegExp(value: string): string {
@@ -211,7 +244,7 @@ export async function researchCompanyRole(
     return noInfoResult(normalizedInput, 'provider_unavailable', queries, []);
   }
 
-  const token = companyToken(company);
+  const words = companyWords(company);
   const evidence: Evidence[] = [];
   const failures: QueryFailure[] = [];
 
@@ -240,7 +273,7 @@ export async function researchCompanyRole(
       if (!hit || typeof hit.url !== 'string' || hit.url.length === 0) continue;
       const snippet = cleanText(typeof hit.snippet === 'string' ? hit.snippet : '');
       if (snippet.length === 0) continue;
-      if (!isRelevant(hit, snippet, token)) continue; // dropped, never quoted
+      if (!isRelevant(hit, snippet, words)) continue; // dropped, never quoted
       evidence.push({ queryIndex, hit, snippet });
     }
   }
