@@ -2,8 +2,8 @@
  * PrepDocView styles.
  *
  * Mobile-first: everything must work at 360-390px with no horizontal scroll.
- * Body padding and base typography live in app/globals.css -- do not duplicate
- * page padding here.
+ * Base typography and colour tokens live in app/globals.css. <body> has no
+ * padding (the site header is full-bleed), so `.page` pads itself below.
  *
  * Muted colors use light-dark() so both schemes stay readable. `color-scheme:
  * light dark` is set on :root in globals.css.
@@ -20,6 +20,19 @@
    */
   max-width: 40rem;
   margin: 0 auto;
+  /*
+   * Page padding. app/globals.css no longer pads <body> (the site header is
+   * full-bleed, WAY-180), and this wrapper is not a `.container`, so it carries
+   * the same 1rem / 2rem gutter itself. `max-width` is the content box, so the
+   * 40rem measure above is unchanged.
+   */
+  padding: 1rem;
+}
+
+@media (min-width: 640px) {
+  .page {
+    padding: 2rem;
+  }
 }
 
 /* ---------------------------------------------------------------- header -- */
@@ -144,7 +157,7 @@
  * targets in a sentence from the target-size minimum, which is exactly this case.
  *
  * Horizontally the overlay extends 22px each way from the centre, i.e. 22 - 16 =
- * 6px past the marker's own edge. That lands inside the body's 1rem padding and
+ * 6px past the marker's own edge. That lands inside `.page`'s 1rem padding and
  * the list's 1.25rem indent, so it cannot create horizontal scroll. The citation
  * is always the last thing on its line (it follows a fact or a blockquote), so
  * there is no following text for it to overlap.

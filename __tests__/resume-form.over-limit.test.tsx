@@ -79,8 +79,8 @@ describe('GenerateFromResume — over the limit (26,249 characters)', () => {
     expect(tag).not.toMatch(/readonly/i);
     expect(tag).not.toMatch(/maxlength/i);
     expect(tag).toContain('aria-invalid="true"');
-    expect(tag).toContain('box-sizing:border-box');
-    expect(tag).toMatch(/width:\s*100%/);
+    // Full width + border-box now come from `.control` in app/globals.css (WAY-180).
+    expect(tag).toContain('class="control"');
     // Labelled, so it is usable without seeing the layout.
     expect(html).toMatch(/<label[^>]*for="generate-resume"/);
     // The full text is carried, not a truncated copy.

@@ -1,19 +1,84 @@
+/*
+ * Interview Prep design system (WAY-180).
+ *
+ * Plain CSS, no framework. Pages use the class names below as plain `className`
+ * strings; nothing imports this file except `app/layout.tsx`.
+ *
+ * Ground rules:
+ * - Every colour comes from a token on :root. Light values are the default; dark
+ *   values live in the `prefers-color-scheme: dark` block. Tokens are defined in
+ *   pairs so a new one cannot exist in one scheme only.
+ *   `__tests__/design-system.test.ts` parses these tokens and checks the WCAG AA
+ *   (4.5:1) pairs, so a colour change that breaks contrast fails CI.
+ * - Form controls are never below 16px: iOS Safari zooms the page when a focused
+ *   control's font-size is under 16px. Hence `font-size: max(1rem, 16px)`.
+ * - Tap targets are at least 44px tall (WCAG 2.5.5 / Apple HIG figure).
+ * - Nothing may cause horizontal scroll at 375px.
+ */
+
+/* ---------------------------------------------------------------- tokens -- */
+
 :root {
   color-scheme: light dark;
+
+  --bg: #ffffff;
+  --surface: #f6f7f9;
+  --text: #1a1d23;
+  --muted: #535a66;
+  --border: #c9ced6;
+  --accent: #2f54eb;
+  --accent-hover: #1d39c4;
+  --accent-contrast: #ffffff;
+  --accent-soft: #e8edff;
+  --danger: #c92a2a;
+  --danger-soft: #fff1f0;
+  --warning: #b7791f;
+  --warning-soft: #fff8e6;
+  --focus-ring: #2f54eb;
+
+  --radius: 0.5rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  --control-height: 44px;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121418;
+    --surface: #1b1e24;
+    --text: #e8eaed;
+    --muted: #a6adb8;
+    --border: #3b414c;
+    --accent: #8ea2ff;
+    --accent-hover: #b3c0ff;
+    --accent-contrast: #0b1020;
+    --accent-soft: #1f2645;
+    --danger: #ff8787;
+    --danger-soft: #2a1618;
+    --warning: #f0b429;
+    --warning-soft: #2b2410;
+    --focus-ring: #8ea2ff;
+  }
+}
+
+/* ------------------------------------------------------------------ base -- */
+
+/*
+ * No body padding: the site header is full-bleed. Page padding lives on
+ * `.container` (and on the doc page's own wrapper in PrepDocView.module.css).
+ */
 body {
   margin: 0;
-  padding: 1rem;
+  background: var(--bg);
+  color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.6;
-}
-
-@media (min-width: 640px) {
-  body {
-    padding: 2rem;
-  }
 }
 
 /* Long URLs and unbroken tokens must never cause horizontal scroll on narrow screens. */
@@ -24,7 +89,6 @@ blockquote {
   word-break: break-word;
 }
 
-/* Simple vertical rhythm. No colors set, so light/dark mode is untouched. */
 h1,
 h2,
 h3 {
@@ -46,4 +110,484 @@ section {
 .container {
   max-width: 48rem;
   margin: 0 auto;
+  padding: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .container {
+    padding: var(--space-6);
+  }
+}
+
+/* ----------------------------------------------------------------- links -- */
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}
+
+/* ---------------------------------------------------------- focus ring -- */
+
+/* One rule for links, tabs, buttons, inputs and file inputs alike. */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* -------------------------------------------------------- form controls -- */
+
+/* Browsers give controls their own 13.33px font; make them inherit the body's. */
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  font-size: max(1rem, 16px);
+  color: inherit;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="range"]):not([type="color"]),
+textarea,
+select {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  line-height: 1.4;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/*
+ * Unclassed buttons: a neutral outlined look instead of the grey UA default.
+ * `:where()` keeps specificity at zero so every `.btn` variant wins.
+ */
+:where(button, input[type="submit"], input[type="button"], input[type="reset"]) {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+button {
+  min-height: 44px;
+}
+
+:where(button):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Native file input: never wider than its container, and a 44px button. */
+input[type="file"] {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+/* -------------------------------------------------------------- buttons -- */
+
+.btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-contrast);
+}
+
+.btn--primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn--secondary {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.btn--secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* ---------------------------------------------------------- form layout -- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-block: 0 var(--space-4);
+}
+
+.label {
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.control {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+.control--file {
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+/* The native "Choose File" button, styled like `.btn--secondary`. */
+.control--file::file-selector-button,
+input[type="file"]::file-selector-button {
+  min-height: 44px;
+  margin-inline-end: var(--space-3);
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.control--file::file-selector-button:hover,
+input[type="file"]::file-selector-button:hover {
+  background: var(--surface);
+  border-color: var(--accent);
+}
+
+.help,
+.note {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.help {
+  margin: 0;
+}
+
+/* ----------------------------------------------------------------- hero -- */
+
+.hero {
+  margin-block: var(--space-2) var(--space-6);
+}
+
+.hero h1 {
+  font-size: 1.75rem;
+  margin-block-end: var(--space-3);
+}
+
+.hero__lead {
+  font-size: 1.125rem;
+  color: var(--muted);
+  margin-block: 0 var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .hero h1 {
+    font-size: 2.25rem;
+  }
+}
+
+/* ---------------------------------------------------------------- steps -- */
+
+/* A numbered 3-step list: a counter badge beside each step's text. */
+.steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.steps > li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  margin: 0;
+}
+
+.steps > li::before {
+  content: counter(step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ----------------------------------------------------------------- card -- */
+
+.card {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-block: 0 var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+@media (min-width: 640px) {
+  .card {
+    padding: var(--space-5);
+  }
+}
+
+.card > :last-child {
+  margin-block-end: 0;
+}
+
+/* ----------------------------------------------------------------- tabs -- */
+
+/* A horizontal segmented control that wraps on narrow screens. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  max-width: 100%;
+  margin: 0 0 var(--space-5);
+  padding: var(--space-1);
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tabs > li {
+  display: flex;
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.tab {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+  background: var(--bg);
+  text-decoration: none;
+}
+
+/* Selected tab: filled, and bold/bordered so colour is not the only signal. */
+.tab[aria-current="page"],
+.tab[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* ---------------------------------------------------------------- alert -- */
+
+/* A left border plus the text itself: colour is never the only signal. */
+.alert,
+.alert--error,
+.alert--warning {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-block: 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 4px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.alert--error {
+  border-inline-start-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--text);
+}
+
+.alert--warning {
+  border-inline-start-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
+/* Groups controls so one `disabled` covers them all, without the browser's fieldset box. */
+.fieldset-reset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* --------------------------------------------------------------- result -- */
+
+.result {
+  margin-block: var(--space-5);
+}
+
+.result__meta {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-block: 0 var(--space-3);
+}
+
+.subsection {
+  margin-block: 0 var(--space-5);
+}
+
+.pre-box {
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: 24rem;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ app shell -- */
+
+.site-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  max-width: 48rem;
+  min-height: 3.5rem;
+  margin: 0 auto;
+  padding-inline: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .site-header__inner {
+    padding-inline: var(--space-6);
+  }
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.site-footer {
+  max-width: 48rem;
+  margin: var(--space-6) auto 0;
+  padding: var(--space-5) var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 640px) {
+  .site-footer {
+    padding-inline: var(--space-6);
+  }
+}
+
+.site-footer p {
+  margin: 0;
 }

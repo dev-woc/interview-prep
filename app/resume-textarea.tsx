@@ -33,20 +33,15 @@ export function wasPasteTruncated(
 const COUNT_ID = 'resume-count';
 const WARNING_ID = 'resume-truncated-warning';
 
-/** Full-width field that does not overflow a narrow phone screen. */
-const fieldStyle = { width: '100%', boxSizing: 'border-box' } as const;
-
-const countStyle = { margin: '0.25rem 0 0', fontSize: '0.875rem' } as const;
-
-const warningStyle = { margin: '0.25rem 0 0', fontWeight: 600 } as const;
-
 export function ResumeTextarea({
   id = 'resume',
   name = 'resume',
   initialTruncated = false,
+  placeholder,
 }: {
   id?: string;
   name?: string;
+  placeholder?: string;
   /** Only so the warning state can be rendered in a static-markup test. */
   initialTruncated?: boolean;
 }) {
@@ -92,13 +87,14 @@ export function ResumeTextarea({
         value={value}
         onChange={handleChange}
         onPaste={handlePaste}
-        style={fieldStyle}
+        placeholder={placeholder}
+        className="control"
       />
-      <p id={COUNT_ID} aria-live="polite" style={countStyle}>
+      <p id={COUNT_ID} aria-live="polite" className="help">
         {formatCharCount(value.length, MAX_GENERATE_RESUME_CHARS)}
       </p>
       {truncated ? (
-        <p id={WARNING_ID} role="alert" style={warningStyle}>
+        <p id={WARNING_ID} role="alert" className="alert alert--warning">
           Your pasted resume was longer than {limitText} characters and was cut off at
           the limit. Shorten it before generating, or upload it on the{' '}
           <a href="/resume">resume intake page</a>.

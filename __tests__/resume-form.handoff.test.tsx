@@ -96,24 +96,28 @@ describe('GenerateFromResume — the post-extraction handoff form', () => {
     }
   });
 
-  it('keeps every field inside a 375px viewport', () => {
+  it('styles the fields and the submit button with the shared design-system classes', () => {
+    // Sizing (full width with border-box, >=16px font, >=44px tap target) is no
+    // longer declared inline: it lives in `app/globals.css` and is enforced there by
+    // a separate design-system test. Here we only check the form opts into it.
     const html = render();
-    // A field wider than its container is the classic mobile-overflow bug: at
-    // 375px a `width: 100%` input with default `content-box` sizing is wider than
-    // the viewport once padding and border are added.
-    const widths = [...html.matchAll(/width:\s*100%/g)].length;
-    expect(widths).toBeGreaterThanOrEqual(2); // role + company at minimum
-    expect(html).toContain('box-sizing:border-box');
-  });
-
-  it('gives the submit button a tap target of at least 24px', () => {
-    const html = render();
+    for (const field of ['role', 'company']) {
+      const input = html.match(new RegExp(`<input[^>]*name="${field}"[^>]*>`));
+      expect(input, `an input named ${field}`).not.toBeNull();
+      expect(input![0], `${field} uses .control`).toContain('class="control"');
+    }
     const button = html.match(/<button[^>]*>/);
     expect(button).not.toBeNull();
     expect(button![0]).toContain('type="submit"');
-    const minHeight = button![0].match(/min-height:\s*(\d+)px/);
-    expect(minHeight, 'the button declares a min-height').not.toBeNull();
-    expect(Number(minHeight![1])).toBeGreaterThanOrEqual(24);
+    const buttonClass = button![0].match(/class="([^"]*)"/);
+    expect(buttonClass, 'the button has a class').not.toBeNull();
+    const classes = buttonClass![1].split(/\s+/);
+    expect(classes).toContain('btn');
+    expect(classes).toContain('btn--primary');
+  });
+
+  it('has no inline styles, so the global design system is the single source', () => {
+    expect(render()).not.toMatch(/\sstyle="/);
   });
 
   it('labels both fields, so the form is usable without seeing the layout', () => {

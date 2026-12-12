@@ -30,15 +30,12 @@
  * only inside the generate POST body.
  */
 
-import { useActionState, useState, type CSSProperties, type FormEvent } from 'react';
+import { useActionState, useState, type FormEvent } from 'react';
 import { generatePrepDoc, type GenerateState } from '@/app/actions';
 import { MAX_GENERATE_RESUME_CHARS, MAX_UPLOAD_BYTES } from '@/lib/resume/constants';
 import type { ResumeIntakeResult } from '@/lib/resume/types';
 
 const initialState: GenerateState = { error: null };
-
-/** Full-width fields that do not overflow a narrow phone screen. */
-const fieldStyle = { width: '100%', boxSizing: 'border-box' } as const;
 
 /** Readable file size for the human-facing summary line. */
 function formatBytes(bytes: number): string {
@@ -119,23 +116,23 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
   const limit = formatCount(MAX_GENERATE_RESUME_CHARS);
 
   return (
-    <section aria-labelledby="generate-heading" style={styles.generate}>
-      <h3 id="generate-heading" style={styles.generateHeading}>
+    <section aria-labelledby="generate-heading" className="subsection">
+      <h3 id="generate-heading">
         Generate a prep doc
       </h3>
-      <p style={styles.help}>
+      <p className="help">
         Enter the role and company. The resume text {editable ? 'below' : 'above'}{' '}
         is sent with this request only; it is not saved to your browser.
       </p>
       <form action={formAction}>
         {editable ? (
           <>
-            <p id="resume-limit-warning" role="status" style={styles.warning}>
+            <p id="resume-limit-warning" role="status" className="alert alert--warning">
               {`This resume is ${formatCount(draftLength)} characters; generating a prep doc accepts at most ${limit}. `}
               {over ? 'Trim it below to continue.' : 'It fits now.'}
             </p>
-            <div style={styles.field}>
-              <label htmlFor="generate-resume" style={styles.label}>
+            <div className="field">
+              <label htmlFor="generate-resume" className="label">
                 Resume text (edit to fit)
               </label>
               <textarea
@@ -146,9 +143,9 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
                 rows={16}
                 aria-describedby="resume-limit-warning generate-resume-count"
                 aria-invalid={over}
-                style={styles.textarea}
+                className="control"
               />
-              <p id="generate-resume-count" aria-live="polite" style={styles.help}>
+              <p id="generate-resume-count" aria-live="polite" className="help">
                 {`${formatCount(draftLength)} / ${limit} characters`}
               </p>
             </div>
@@ -156,9 +153,9 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
         ) : (
           <input type="hidden" name="resume" value={draft} />
         )}
-        <fieldset disabled={over} style={styles.fieldset}>
-          <div style={styles.field}>
-            <label htmlFor="generate-role" style={styles.label}>
+        <fieldset disabled={over} className="fieldset-reset">
+          <div className="field">
+            <label htmlFor="generate-role" className="label">
               Role
             </label>
             <input
@@ -169,11 +166,11 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
               maxLength={200}
               value={role}
               onChange={(event) => setRole(event.target.value)}
-              style={fieldStyle}
+              className="control"
             />
           </div>
-          <div style={styles.field}>
-            <label htmlFor="generate-company" style={styles.label}>
+          <div className="field">
+            <label htmlFor="generate-company" className="label">
               Company
             </label>
             <input
@@ -184,7 +181,7 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
               maxLength={200}
               value={company}
               onChange={(event) => setCompany(event.target.value)}
-              style={fieldStyle}
+              className="control"
             />
           </div>
           {/*
@@ -194,7 +191,7 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
            */}
           <div role="alert">
             {state.error ? (
-              <p style={styles.error}>
+              <p className="alert alert--error">
                 <strong>Error:</strong> {state.error}
               </p>
             ) : null}
@@ -204,12 +201,12 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
             type="submit"
             disabled={pending}
             aria-describedby={over ? 'generate-disabled-reason' : undefined}
-            style={styles.button}
+            className="btn btn--primary"
           >
             {pending ? 'Generating…' : 'Generate prep doc'}
           </button>
           {over ? (
-            <p id="generate-disabled-reason" style={styles.help}>
+            <p id="generate-disabled-reason" className="help">
               {`Generate is disabled until the resume is ${limit} characters or fewer.`}
             </p>
           ) : null}
@@ -295,9 +292,9 @@ export default function ResumeForm() {
 
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate>
-        <div style={styles.field}>
-          <label htmlFor="resume-text" style={styles.label}>
+      <form onSubmit={handleSubmit} noValidate className="card">
+        <div className="field">
+          <label htmlFor="resume-text" className="label">
             Paste resume text
           </label>
           <textarea
@@ -306,12 +303,13 @@ export default function ResumeForm() {
             value={text}
             onChange={(event) => setText(event.target.value)}
             rows={12}
-            style={styles.textarea}
+            className="control"
+            placeholder="Paste the plain text of your resume here…"
           />
         </div>
 
-        <div style={styles.field}>
-          <label htmlFor="resume-file" style={styles.label}>
+        <div className="field">
+          <label htmlFor="resume-file" className="label">
             Or upload a resume file (.txt or .pdf)
           </label>
           <input
@@ -320,17 +318,17 @@ export default function ResumeForm() {
             type="file"
             accept=".txt,.pdf"
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            style={styles.input}
+            className="control control--file"
           />
-          <p style={styles.help}>
+          <p className="help">
             Maximum file size: {formatUploadLimit(MAX_UPLOAD_BYTES)}.
           </p>
-          <p style={styles.help}>
+          <p className="help">
             Prep docs accept up to {formatCount(MAX_GENERATE_RESUME_CHARS)} characters.
           </p>
         </div>
 
-        <button type="submit" disabled={pending} style={styles.button}>
+        <button type="submit" disabled={pending} className="btn btn--primary">
           {pending ? 'Extracting…' : 'Extract resume'}
         </button>
 
@@ -340,7 +338,7 @@ export default function ResumeForm() {
          */}
         <div role="alert">
           {error !== null ? (
-            <p style={styles.error}>
+            <p className="alert alert--error">
               <strong>Error:</strong> {error}
             </p>
           ) : null}
@@ -353,11 +351,9 @@ export default function ResumeForm() {
        * two stay independent — submitting one never submits the other.
        */}
       {result !== null ? (
-        <section aria-labelledby="resume-result-heading" style={styles.result}>
-          <h2 id="resume-result-heading" style={styles.resultHeading}>
-            Extracted resume text
-          </h2>
-          <p style={styles.meta}>
+        <section aria-labelledby="resume-result-heading" className="result">
+          <h2 id="resume-result-heading">Extracted resume text</h2>
+          <p className="result__meta">
             Source: {result.source === 'file' ? 'uploaded file' : 'pasted text'}
             {result.source === 'file'
               ? ` · ${formatBytes(result.bytes)}`
@@ -372,7 +368,7 @@ export default function ResumeForm() {
            * replaces this read-only preview rather than duplicating it.
            */}
           {isOverGenerateLimit(result.text) ? null : (
-            <pre style={styles.pre}>{result.text}</pre>
+            <pre className="pre-box">{result.text}</pre>
           )}
           <GenerateFromResume key={extraction} resumeText={result.text} />
         </section>
@@ -382,65 +378,13 @@ export default function ResumeForm() {
 }
 
 /**
- * Inline styles only: the project has no CSS framework, and this milestone
- * adds no stylesheet (see `app/globals.css` for the one global class in use).
+ * No inline styles: presentation comes from the shared design-system classes
+ * in `app/globals.css` (`.card`, `.field`, `.label`, `.control`, `.btn`,
+ * `.alert`, `.result`, `.pre-box`, `.subsection`), the same ones the home
+ * page form uses, so the two intake forms cannot drift apart.
  *
- * Colour is deliberately minimal. The error and result regions are told apart
- * by their text ("Error:" against the "Extracted resume text" heading) and by
- * the alert landmark, never by hue — so nothing depends on colour perception.
- * No foreground/background pair is set, leaving text to inherit the page's
- * `color-scheme: light dark` defaults and keep accessible contrast.
+ * Colour is deliberately not the only signal. The error and result regions are
+ * told apart by their text ("Error:" against the "Extracted resume text"
+ * heading) and by the alert landmark, never by hue alone — so nothing depends
+ * on colour perception.
  */
-const styles: Record<string, CSSProperties> = {
-  field: { marginBottom: '1rem', display: 'flex', flexDirection: 'column' },
-  label: { fontWeight: 600, marginBottom: '0.25rem' },
-  textarea: {
-    ...fieldStyle,
-    font: 'inherit',
-    padding: '0.5rem',
-    resize: 'vertical',
-  },
-  // A file input's intrinsic width is wider than a 375px viewport once the
-  // browser's own button and padding are added, so it is clamped the same way.
-  input: { ...fieldStyle, font: 'inherit' },
-  help: { margin: '0.25rem 0 0', fontSize: '0.875rem' },
-  button: {
-    font: 'inherit',
-    padding: '0.5rem 1rem',
-    cursor: 'pointer',
-    minHeight: '24px',
-  },
-  error: {
-    border: '1px solid',
-    borderLeftWidth: '4px',
-    padding: '0.5rem 0.75rem',
-    marginTop: '1rem',
-  },
-  result: { marginTop: '1.5rem' },
-  resultHeading: { marginBottom: '0.25rem' },
-  meta: { margin: '0 0 0.5rem', fontSize: '0.875rem' },
-  pre: {
-    whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word',
-    border: '1px solid',
-    padding: '0.75rem',
-    margin: 0,
-    maxHeight: '24rem',
-    overflow: 'auto',
-  },
-  generate: {
-    marginTop: '1.5rem',
-    paddingTop: '1rem',
-    borderTop: '1px solid',
-  },
-  generateHeading: { marginTop: 0, marginBottom: '0.25rem' },
-  // Groups the generate controls so one `disabled` covers them all, without
-  // drawing the browser's default fieldset box.
-  fieldset: { border: 0, margin: 0, padding: 0, minWidth: 0 },
-  warning: {
-    border: '1px solid',
-    borderLeftWidth: '4px',
-    padding: '0.5rem 0.75rem',
-    margin: '1rem 0',
-  },
-};
