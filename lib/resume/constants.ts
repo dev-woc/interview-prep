@@ -24,6 +24,17 @@ export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
  */
 export const MAX_RESUME_CHARS = 400_000;
 
+/**
+ * Maximum resume length, in characters, accepted for *generating* a prep doc.
+ *
+ * This is deliberately much smaller than `MAX_RESUME_CHARS` (400,000), which is
+ * the extraction cap: how much text `/resume` will pull out of an upload. The
+ * generation limit bounds what is sent through the prep pipeline. It is the
+ * single source of truth for both the `generatePrepDoc` server action and the
+ * home-page textarea's `maxLength`, so the two can no longer drift.
+ */
+export const MAX_GENERATE_RESUME_CHARS = 20_000;
+
 /** PDF files begin with these bytes, whatever their extension claims. */
 export const PDF_MAGIC_BYTES = '%PDF-';
 

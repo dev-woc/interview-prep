@@ -16,7 +16,9 @@ export default function NotFound() {
       <h1>Not found</h1>
       <p>This prep doc link is invalid or has expired.</p>
       <p>
-        <Link href="/">Back to home</Link>
+        <Link href="/" className="btn btn--secondary">
+          Back to home
+        </Link>
       </p>
     </main>
   );

@@ -76,9 +76,11 @@ describe('Home form — server error state', () => {
       expect(input).toContain('required');
       expect(input).toContain('type="text"');
       expect(input).toContain('maxLength="200"');
-      expect(input).toContain('box-sizing:border-box');
+      // Full width + border-box come from `.control` in app/globals.css (WAY-180).
+      expect(input).toContain('class="control"');
     }
-    expect(html).toMatch(/<button[^>]*min-height:44px/);
+    // 44px tap target comes from `.btn` in app/globals.css (WAY-180).
+    expect(html).toMatch(/<button[^>]*class="btn btn--primary"/);
   });
 });
 

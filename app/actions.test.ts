@@ -273,7 +273,10 @@ describe('generatePrepDoc', () => {
 
       const res = await generatePrepDoc(initial, form(submitted));
 
-      expect(res.fieldErrors).toEqual({ resume: 'Resume must be at most 20000 characters.' });
+      expect(res.fieldErrors).toEqual({
+        resume:
+          'Resume must be at most 20,000 characters (yours is 20,001). Shorten it and try again.',
+      });
       expect(res.error).toBe('Please fix the highlighted fields.');
       expect(res.values).toEqual(submitted);
       expect(insertPrepDoc).not.toHaveBeenCalled();

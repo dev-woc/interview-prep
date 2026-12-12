@@ -1,8 +1,19 @@
 'use client';
 
+/**
+ * `/` — the paste-your-resume entry point.
+ *
+ * A Client Component (it uses `useActionState`), so it cannot export
+ * `metadata`; it inherits the root layout's default title, "Interview Prep".
+ * All presentation comes from the shared classes in `app/globals.css` —
+ * there are no inline styles here.
+ */
+
 import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import { generatePrepDoc, type GenerateState } from '@/app/actions';
 import { FieldError, FormAlert } from '@/app/components/form-feedback';
+import { IntakeTabs } from '@/app/intake-tabs';
+import { ResumeTextarea } from '@/app/resume-textarea';
 
 const initialState: GenerateState = { error: null };
 
@@ -19,23 +30,6 @@ const REQUIRED_MESSAGES: Record<Field, string> = {
   company: 'Company is required.',
 };
 const ALL_REQUIRED = 'Resume, role, and company are all required.';
-
-/** Full-width fields that do not overflow a narrow phone screen. */
-const fieldStyle = { width: '100%', boxSizing: 'border-box' } as const;
-
-/** Keeps a comfortable gap between stacked field groups, even at 320px. */
-const fieldGroupStyle = { marginBottom: '1rem' } as const;
-
-/** Puts the label on its own line with a little breathing room above the control. */
-const labelStyle = { display: 'block', marginBottom: '0.25rem' } as const;
-
-/** A submit button big enough to hit with a thumb: at least 44x44. */
-const buttonStyle = {
-  minHeight: '44px',
-  padding: '0 1.25rem',
-  fontSize: '1rem',
-  cursor: 'pointer',
-} as const;
 
 export default function Home() {
   const [state, formAction, pending] = useActionState(generatePrepDoc, initialState);
@@ -87,33 +81,40 @@ export default function Home() {
 
   return (
     <main className="container">
-      <h1>interview-prep</h1>
-      <p>
-        Company research comes from live public web search — Wikipedia, or Tavily if
-        configured. Anyone with the share link can view the generated doc, and it quotes
-        lines from your resume.
-      </p>
-      <p>
-        <a href="/resume">Resume intake (.txt/.pdf upload) — also generates a shareable doc</a>
-      </p>
-      <form action={formAction} onSubmit={handleSubmit}>
-        <div style={fieldGroupStyle}>
-          <label htmlFor="resume" style={labelStyle}>Resume</label>
-          <textarea
-            ref={resumeRef}
-            id="resume"
-            name="resume"
-            rows={10}
-            maxLength={20000}
-            required
+      <section className="hero">
+        <h1 className="hero__title">Interview Prep</h1>
+        <p className="hero__lead">
+          Turn your resume into a tailored interview prep doc for a specific role and
+          company — likely questions, STAR talking points, and company research with
+          sources.
+        </p>
+        <ol className="steps">
+          <li>Paste your resume</li>
+          <li>Enter the role and company</li>
+          <li>Get a shareable prep doc</li>
+        </ol>
+      </section>
+
+      <IntakeTabs current="paste" />
+
+      <form action={formAction} onSubmit={handleSubmit} className="card">
+        <div className="field">
+          <label htmlFor="resume" className="label">
+            Resume
+          </label>
+          <ResumeTextarea
+            placeholder="Paste the plain text of your resume here…"
+            inputRef={resumeRef}
             defaultValue={state.values?.resume ?? ''}
-            {...describe('resume')}
-            style={fieldStyle}
+            invalid={Boolean(fieldErrors.resume)}
+            errorId="resume-error"
           />
           <FieldError id="resume-error" message={fieldErrors.resume} />
         </div>
-        <div style={fieldGroupStyle}>
-          <label htmlFor="role" style={labelStyle}>Role</label>
+        <div className="field">
+          <label htmlFor="role" className="label">
+            Role
+          </label>
           <input
             ref={roleRef}
             id="role"
@@ -123,12 +124,15 @@ export default function Home() {
             required
             defaultValue={state.values?.role ?? ''}
             {...describe('role')}
-            style={fieldStyle}
+            className="control"
+            placeholder="e.g. Senior Frontend Engineer"
           />
           <FieldError id="role-error" message={fieldErrors.role} />
         </div>
-        <div style={fieldGroupStyle}>
-          <label htmlFor="company" style={labelStyle}>Company</label>
+        <div className="field">
+          <label htmlFor="company" className="label">
+            Company
+          </label>
           <input
             ref={companyRef}
             id="company"
@@ -138,15 +142,22 @@ export default function Home() {
             required
             defaultValue={state.values?.company ?? ''}
             {...describe('company')}
-            style={fieldStyle}
+            className="control"
+            placeholder="e.g. Acme Inc."
           />
           <FieldError id="company-error" message={fieldErrors.company} />
         </div>
         <FormAlert message={alertMessage} />
-        <button type="submit" disabled={pending} style={buttonStyle}>
+        <button type="submit" disabled={pending} className="btn btn--primary">
           {pending ? 'Generating…' : 'Generate prep doc'}
         </button>
       </form>
+
+      <p className="note">
+        Company research comes from public sources (Wikipedia, or Tavily web search when
+        enabled), and every claim links to its source. Anyone with your doc&apos;s share
+        link can view it, and it quotes lines from your resume.
+      </p>
     </main>
   );
 }

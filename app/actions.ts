@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { buildPrepDocContent } from '@/lib/prep-pipeline';
 import { insertPrepDoc } from '@/lib/prep-docs';
 import { getSearchProvider } from '@/lib/research/search-provider';
+import { MAX_GENERATE_RESUME_CHARS } from '@/lib/resume/constants';
 
 /** The three fields the prep-doc form submits. */
 export type GenerateField = 'resume' | 'role' | 'company';
@@ -28,7 +29,8 @@ export type GenerateState = {
   values?: GenerateValues;
 };
 
-const MAX_RESUME = 20_000;
+// The resume limit lives in `lib/resume/constants.ts`. It is not re-exported here:
+// a 'use server' file may only export async functions.
 const MAX_FIELD = 200;
 
 const LABELS: Record<GenerateField, string> = {
@@ -64,7 +66,10 @@ export async function generatePrepDoc(
   const company = values.company.trim();
 
   const fieldErrors: GenerateFieldErrors = {};
-  const resumeError = validateField('resume', resume, MAX_RESUME);
+  const resumeError =
+    resume.length > MAX_GENERATE_RESUME_CHARS
+      ? `Resume must be at most ${MAX_GENERATE_RESUME_CHARS.toLocaleString('en-US')} characters (yours is ${resume.length.toLocaleString('en-US')}). Shorten it and try again.`
+      : validateField('resume', resume, MAX_GENERATE_RESUME_CHARS);
   const roleError = validateField('role', role, MAX_FIELD);
   const companyError = validateField('company', company, MAX_FIELD);
   if (resumeError) fieldErrors.resume = resumeError;
