@@ -68,7 +68,7 @@ describe('GenerateFromResume — over the limit (26,249 characters)', () => {
 
   it('keeps the warning separate from the action-error alert', () => {
     // The action-error region is still its own always-mounted node.
-    expect(html).toMatch(/<div role="alert"><\/div>/);
+    expect(html).toMatch(/<div role="alert" class="form-alert-region"><\/div>/);
   });
 
   it('renders an editable, untruncated textarea named "resume"', () => {

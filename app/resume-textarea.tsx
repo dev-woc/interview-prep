@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ChangeEvent, type ClipboardEvent } from 'react';
+import { useState, type ChangeEvent, type ClipboardEvent, type Ref } from 'react';
 import { MAX_GENERATE_RESUME_CHARS } from '@/lib/resume/constants';
 
 /**
@@ -38,14 +38,26 @@ export function ResumeTextarea({
   name = 'resume',
   initialTruncated = false,
   placeholder,
+  inputRef,
+  defaultValue = '',
+  invalid = false,
+  errorId,
 }: {
   id?: string;
   name?: string;
   placeholder?: string;
+  /** WAY-178: lets the form move focus here when the resume is the first invalid field. */
+  inputRef?: Ref<HTMLTextAreaElement>;
+  /** WAY-178: the value echoed back by the server action after an error. */
+  defaultValue?: string;
+  /** WAY-178: the field failed validation; sets aria-invalid. */
+  invalid?: boolean;
+  /** WAY-178: id of the field's error message, added to aria-describedby. */
+  errorId?: string;
   /** Only so the warning state can be rendered in a static-markup test. */
   initialTruncated?: boolean;
 }) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(defaultValue);
   const [truncated, setTruncated] = useState(initialTruncated);
 
   function handleChange(event: ChangeEvent<HTMLTextAreaElement>) {
@@ -72,18 +84,22 @@ export function ResumeTextarea({
   }
 
   // Only reference ids that are actually in the document.
-  const describedBy = truncated ? `${COUNT_ID} ${WARNING_ID}` : COUNT_ID;
+  const describedBy = [COUNT_ID, truncated ? WARNING_ID : null, invalid && errorId ? errorId : null]
+    .filter(Boolean)
+    .join(' ');
   const limitText = MAX_GENERATE_RESUME_CHARS.toLocaleString('en-US');
 
   return (
     <>
       <textarea
+        ref={inputRef}
         id={id}
         name={name}
         required
         rows={10}
         maxLength={MAX_GENERATE_RESUME_CHARS}
         aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         value={value}
         onChange={handleChange}
         onPaste={handlePaste}

@@ -51,8 +51,9 @@ describe('generatePrepDoc resume limit', () => {
     const result = await generatePrepDoc({ error: null }, fd);
 
     expect(result.error).toBeTruthy();
-    expect(result.error).toContain('20,000');
-    expect(result.error).toContain('20,001');
+    // WAY-178 merge: the specific length message is the resume's field error.
+    expect(result.fieldErrors?.resume).toContain('20,000');
+    expect(result.fieldErrors?.resume).toContain('20,001');
     expect(fakes.getPool).not.toHaveBeenCalled();
     expect(fakes.buildPrepDocContent).not.toHaveBeenCalled();
     expect(fakes.getSearchProvider).not.toHaveBeenCalled();

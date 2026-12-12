@@ -74,7 +74,7 @@ describe('home page (/)', () => {
     const button = tag(html, /<button[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/, 'submit');
     expect(button).toContain('class="btn btn--primary"');
     expect(button).toContain('Generate prep doc');
-    expect(html).toContain('<div role="alert"></div>');
+    expect(html).toContain('<div role="alert" class="form-alert-region"></div>');
   });
 
   it('has no inline styles', () => {

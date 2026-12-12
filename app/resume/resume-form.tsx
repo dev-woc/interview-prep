@@ -30,12 +30,27 @@
  * only inside the generate POST body.
  */
 
-import { useActionState, useState, type FormEvent } from 'react';
+import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import { generatePrepDoc, type GenerateState } from '@/app/actions';
+import { FieldError, FormAlert } from '@/app/components/form-feedback';
 import { MAX_GENERATE_RESUME_CHARS, MAX_UPLOAD_BYTES } from '@/lib/resume/constants';
 import type { ResumeIntakeResult } from '@/lib/resume/types';
 
 const initialState: GenerateState = { error: null };
+
+/** The visible fields of the generate step; the resume rides in a hidden input. */
+type GenerateField = 'role' | 'company';
+type GenerateFieldErrors = Partial<Record<GenerateField, string>>;
+
+/** Field order, which is also the order focus looks for the first invalid one. */
+const GENERATE_FIELDS: readonly GenerateField[] = ['role', 'company'];
+
+/** The same per-field messages the server action returns, so both paths read alike. */
+const REQUIRED_MESSAGES: Record<GenerateField, string> = {
+  role: 'Role is required.',
+  company: 'Company is required.',
+};
+const ALL_REQUIRED = 'Resume, role, and company are all required.';
 
 /** Readable file size for the human-facing summary line. */
 function formatBytes(bytes: number): string {
@@ -108,12 +123,63 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
   const [state, formAction, pending] = useActionState(generatePrepDoc, initialState);
   const [draft, setDraft] = useState(resumeText);
   const [editable] = useState(() => isOverGenerateLimit(resumeText));
-  const [role, setRole] = useState('');
-  const [company, setCompany] = useState('');
+  // Controlled (WAY-179), so they survive a failed submit; seeded from the server's
+  // echoed values (WAY-178) for the first render after an error.
+  const [role, setRole] = useState(state.values?.role ?? '');
+  const [company, setCompany] = useState(state.values?.company ?? '');
 
   const draftLength = draft.trim().length;
   const over = draftLength > MAX_GENERATE_RESUME_CHARS;
   const limit = formatCount(MAX_GENERATE_RESUME_CHARS);
+
+  const [clientErrors, setClientErrors] = useState<GenerateFieldErrors>({});
+  const [clientMessage, setClientMessage] = useState<string | null>(null);
+
+  const roleRef = useRef<HTMLInputElement>(null);
+  const companyRef = useRef<HTMLInputElement>(null);
+
+  const fieldErrors: GenerateFieldErrors = {
+    role: state.fieldErrors?.role,
+    company: state.fieldErrors?.company,
+    ...clientErrors,
+  };
+  // The resume only has a visible field in WAY-179's over-limit edit mode. Otherwise
+  // it rides in the hidden input, so a server `fieldErrors.resume` reaches the user
+  // through the form-level alert.
+  const resumeError = state.fieldErrors?.resume;
+  const alertMessage =
+    clientMessage ?? state.error ?? (editable ? null : (resumeError ?? null));
+
+  // After each action result, move focus to the first field the server rejected.
+  useEffect(() => {
+    const elements = { role: roleRef, company: companyRef };
+    const first = GENERATE_FIELDS.find((field) => state.fieldErrors?.[field]);
+    if (first) elements[first].current?.focus();
+  }, [state]);
+
+  // Whitespace passes `required`; catch it here and skip the server round-trip.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    const elements = { role: roleRef, company: companyRef };
+    const errors: GenerateFieldErrors = {};
+    for (const field of GENERATE_FIELDS) {
+      if ((elements[field].current?.value ?? '').trim() === '') {
+        errors[field] = REQUIRED_MESSAGES[field];
+      }
+    }
+    const first = GENERATE_FIELDS.find((field) => errors[field]);
+    if (first) {
+      event.preventDefault();
+      setClientErrors(errors);
+      setClientMessage(ALL_REQUIRED);
+      elements[first].current?.focus();
+      return;
+    }
+    setClientErrors({});
+    setClientMessage(null);
+  }
+
+  const roleError = fieldErrors.role;
+  const companyError = fieldErrors.company;
 
   return (
     <section aria-labelledby="generate-heading" className="subsection">
@@ -124,7 +190,7 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
         Enter the role and company. The resume text {editable ? 'below' : 'above'}{' '}
         is sent with this request only; it is not saved to your browser.
       </p>
-      <form action={formAction}>
+      <form action={formAction} onSubmit={handleSubmit}>
         {editable ? (
           <>
             <p id="resume-limit-warning" role="status" className="alert alert--warning">
@@ -141,10 +207,11 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 rows={16}
-                aria-describedby="resume-limit-warning generate-resume-count"
-                aria-invalid={over}
+                aria-describedby={`resume-limit-warning generate-resume-count${resumeError ? ' generate-resume-error' : ''}`}
+                aria-invalid={over || Boolean(resumeError)}
                 className="control"
               />
+              <FieldError id="generate-resume-error" message={resumeError} />
               <p id="generate-resume-count" aria-live="polite" className="help">
                 {`${formatCount(draftLength)} / ${limit} characters`}
               </p>
@@ -159,6 +226,7 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
               Role
             </label>
             <input
+              ref={roleRef}
               id="generate-role"
               name="role"
               type="text"
@@ -166,14 +234,18 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
               maxLength={200}
               value={role}
               onChange={(event) => setRole(event.target.value)}
+              aria-invalid={roleError ? true : undefined}
+              aria-describedby={roleError ? 'generate-role-error' : undefined}
               className="control"
             />
+            <FieldError id="generate-role-error" message={roleError} />
           </div>
           <div className="field">
             <label htmlFor="generate-company" className="label">
               Company
             </label>
             <input
+              ref={companyRef}
               id="generate-company"
               name="company"
               type="text"
@@ -181,21 +253,14 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
               maxLength={200}
               value={company}
               onChange={(event) => setCompany(event.target.value)}
+              aria-invalid={companyError ? true : undefined}
+              aria-describedby={companyError ? 'generate-company-error' : undefined}
               className="control"
             />
+            <FieldError id="generate-company-error" message={companyError} />
           </div>
-          {/*
-           * Alert region, always mounted so the change is announced — the same
-           * pattern the extraction form above uses. An empty node announces
-           * nothing; populating it announces the failure.
-           */}
-          <div role="alert">
-            {state.error ? (
-              <p className="alert alert--error">
-                <strong>Error:</strong> {state.error}
-              </p>
-            ) : null}
-          </div>
+          {/* Always-mounted alert region (inside FormAlert), so a change is announced. */}
+          <FormAlert message={alertMessage} />
 
           <button
             type="submit"
