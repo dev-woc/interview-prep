@@ -4,10 +4,12 @@ import { redirect } from 'next/navigation';
 import { buildPrepDocContent } from '@/lib/prep-pipeline';
 import { insertPrepDoc } from '@/lib/prep-docs';
 import { getSearchProvider } from '@/lib/research/search-provider';
+import { MAX_GENERATE_RESUME_CHARS } from '@/lib/resume/constants';
 
 export type GenerateState = { error: string | null };
 
-const MAX_RESUME = 20_000;
+// The resume limit lives in `lib/resume/constants.ts`. It is not re-exported here:
+// a 'use server' file may only export async functions.
 const MAX_FIELD = 200;
 
 function readField(formData: FormData, name: string): string {
@@ -26,8 +28,10 @@ export async function generatePrepDoc(
   if (!resume || !role || !company) {
     return { error: 'Resume, role, and company are all required.' };
   }
-  if (resume.length > MAX_RESUME) {
-    return { error: `Resume must be at most ${MAX_RESUME} characters.` };
+  if (resume.length > MAX_GENERATE_RESUME_CHARS) {
+    return {
+      error: `Resume must be at most ${MAX_GENERATE_RESUME_CHARS.toLocaleString('en-US')} characters (yours is ${resume.length.toLocaleString('en-US')}). Shorten it and try again.`,
+    };
   }
   if (role.length > MAX_FIELD || company.length > MAX_FIELD) {
     return { error: `Role and company must be at most ${MAX_FIELD} characters.` };
