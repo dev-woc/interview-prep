@@ -77,7 +77,7 @@ and build on every push and pull request.
 ## Database
 
 Persistence uses Postgres (Neon/Vercel). Set one of these env vars (see
-`.env.example`; copy to `.env.local`):
+`env.example`; copy to `.env.local`):
 
 - `DATABASE_URL` — e.g. `postgres://user:password@localhost:5432/interview_prep`
 - `POSTGRES_URL` — also accepted (Vercel/Neon); `DATABASE_URL` wins if both are set
@@ -105,8 +105,9 @@ querying the database.
 
 ## Running end to end locally
 
-The whole flow runs against a throwaway local Postgres — no cloud services and
-no API keys required.
+The flow runs against a throwaway local Postgres. No database account, cloud
+service or API key is required — but **company research does need internet
+access**, because the default search provider is Wikipedia (see below).
 
 1. Start a local Postgres:
 
@@ -115,7 +116,8 @@ no API keys required.
    ```
 
 2. Put this in `.env.local` (it is gitignored; never commit a real connection
-   string):
+   string — `env.example` at the repo root is the placeholder-only template to
+   copy from):
 
    ```
    DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres
@@ -158,20 +160,47 @@ runs the suite, including `__tests__/e2e.output-page.test.tsx` — a hermetic
 end-to-end test that drives the real server action and the real `/doc/<token>`
 route with the database, the search provider and `next/navigation` mocked, so it
 needs no Postgres and no network. It asserts the redirect target is a UUIDv4, the
-rendered page carries the heading, questions, talking points and the sourced
-`Sources` list, that an unknown token renders not-found, and that a run with no
-search provider still produces a page that says it has no sources rather than
-inventing facts. `__tests__/resume-form.handoff.test.tsx` covers the `/resume`
-handoff form.
+rendered page carries the heading, questions, talking points, the sourced
+`Sources` list, and the **View as Markdown** link pointing at
+`/doc/<token>/markdown`, that an unknown token renders not-found, and that a run
+with no search provider still produces a page that says it has no sources rather
+than inventing facts. `__tests__/resume-form.handoff.test.tsx` covers the
+`/resume` handoff form.
 
 For the mobile-width check (acceptance criterion: readable and usable at a phone
-viewport), see [docs/e2e-mobile-check.md](docs/e2e-mobile-check.md) — it has the
-exact steps and the observed result.
+viewport), `scripts/mobile-check.mjs` measures a real rendered page headlessly at
+375x812 and 320x640 — asserting no horizontal overflow, a `Sources` heading, and
+the markdown link, and writing screenshots to a temp dir outside the repo:
 
-Company research uses the keyless Wikipedia provider by default. To use Tavily
-instead, set `TAVILY_API_KEY` in `.env.local` — it is read at request time and
-never logged. With neither configured the app still works: the research section
-reports that no provider was available rather than inventing anything.
+```bash
+node scripts/mobile-check.mjs http://localhost:3100 /doc/<token>
+```
+
+Playwright is **not** a project dependency and is not in `package.json`; the
+script resolves an existing install (including the `npx` cache) and exits with a
+clear message if it cannot find one. It is headless-only — this is meant to run on
+machines with no display. See [docs/e2e-mobile-check.md](docs/e2e-mobile-check.md)
+for the exact commands and the observed result.
+
+Company research uses the keyless Wikipedia provider by default, which **requires
+internet access** — `getSearchProvider()` always returns a provider
+(`lib/research/search-provider.ts`); it falls back to Wikipedia when
+`TAVILY_API_KEY` is unset. To use Tavily instead, set `TAVILY_API_KEY` in
+`.env.local` — it is read at request time and never logged.
+
+With no network, the Wikipedia request fails, and the run is stored as
+`status: 'no_info'` with reason `search_failed`. The page still renders — with
+questions and talking points grounded in your resume — and its Sources section
+shows a "No sources" note, and the research notes state that the search request
+itself failed rather than claiming the company has no public information. Nothing
+is invented to fill the gap.
+
+### Markdown export
+
+Every prep doc is also available as Markdown at `/doc/<token>/markdown`, served
+as `text/markdown; charset=utf-8`. The HTML page links to it as **View as
+Markdown** in the header. An unknown or malformed token returns 404, the same as
+the HTML route.
 
 ## Contributing
 

@@ -42,5 +42,8 @@ export default async function Page(props: { params: Promise<{ token: string }> }
   const { token } = await props.params;
   const doc = await getPrepDocByToken(token);
   if (!doc) notFound();
-  return <PrepDocView doc={doc} />;
+  // Relative, so the link keeps working behind any proxy or alternate host the
+  // page itself is served from. The route is owned by the markdown export change;
+  // this page only has to point at it.
+  return <PrepDocView doc={doc} markdownHref={`/doc/${token}/markdown`} />;
 }

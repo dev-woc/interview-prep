@@ -227,16 +227,46 @@ function SourceItem({ source, index }: { source: ResearchSource; index: number }
       )}{' '}
       <span className={styles.sourceMeta}>
         {host ? <span>{host}</span> : <span>{source.url}</span>}
-        {source.publishedDate ? (
-          <span className={styles.sourceDate}> · {source.publishedDate}</span>
-        ) : null}
+        {source.publishedDate ? <span> · {source.publishedDate}</span> : null}
       </span>
     </li>
   );
 }
 
+/**
+ * The "View as Markdown" link in the header.
+ *
+ * `href` is supplied by the route (`app/doc/[token]/page.tsx`) rather than built
+ * here, so this component never has to know the token or the markdown URL shape.
+ * When the prop is absent nothing is rendered at all — not an empty anchor and not
+ * a disabled one — so a caller that has no markdown endpoint to point at simply
+ * gets the page it had before.
+ *
+ * It is a plain `<a>`, deliberately: the target is a server-rendered
+ * `text/markdown` response, not a client route, so a full document navigation is
+ * the correct behaviour and `next/link` would only add prefetching for a resource
+ * the browser cannot render inline anyway.
+ */
+function MarkdownLink({ href }: { href: string }) {
+  return (
+    <p className={styles.markdownRow}>
+      <a className={styles.markdownLink} href={href}>
+        View as Markdown
+      </a>
+    </p>
+  );
+}
+
 /** Legacy v1 rendering. Unchanged markup so existing links and tests still work. */
-function LegacyPrepDoc({ doc, content }: { doc: PrepDocRow; content: PrepDocContentV1 }) {
+function LegacyPrepDoc({
+  doc,
+  content,
+  markdownHref,
+}: {
+  doc: PrepDocRow;
+  content: PrepDocContentV1;
+  markdownHref?: string;
+}) {
   const research = content.companyResearch?.trim() ?? '';
   const created = new Date(doc.createdAt).toISOString().slice(0, 10);
   return (
@@ -247,6 +277,7 @@ function LegacyPrepDoc({ doc, content }: { doc: PrepDocRow; content: PrepDocCont
       <p>
         Created <time dateTime={created}>{created}</time>
       </p>
+      {markdownHref ? <MarkdownLink href={markdownHref} /> : null}
       <p>
         This link is unlisted. Anyone with the link can view this document.
       </p>
@@ -279,7 +310,15 @@ function LegacyPrepDoc({ doc, content }: { doc: PrepDocRow; content: PrepDocCont
 }
 
 /** Full v2 rendering: research, categorized questions with evidence, sources. */
-function PrepDocV2({ doc, content }: { doc: PrepDocRow; content: PrepDocContentV2 }) {
+function PrepDocV2({
+  doc,
+  content,
+  markdownHref,
+}: {
+  doc: PrepDocRow;
+  content: PrepDocContentV2;
+  markdownHref?: string;
+}) {
   const { research, questions, talkingPoints } = content;
   const created = new Date(doc.createdAt).toISOString().slice(0, 10);
   const researchOk = research.status === 'ok';
@@ -301,6 +340,7 @@ function PrepDocV2({ doc, content }: { doc: PrepDocRow; content: PrepDocContentV
         <p className={styles.meta}>
           Created <time dateTime={created}>{created}</time>
         </p>
+        {markdownHref ? <MarkdownLink href={markdownHref} /> : null}
         <p className={styles.notice}>
           This link is unlisted. Anyone with the link can view this document.
         </p>
@@ -379,10 +419,18 @@ function PrepDocV2({ doc, content }: { doc: PrepDocRow; content: PrepDocContentV
   );
 }
 
-export function PrepDocView({ doc }: { doc: PrepDocRow }) {
+/**
+ * The prep doc renderer.
+ *
+ * `markdownHref` is optional: when the caller supplies it, a "View as Markdown"
+ * link is rendered near the header. `app/doc/[token]/page.tsx` passes
+ * `/doc/<token>/markdown`; every other caller (and every existing test) omits it
+ * and gets the markup it had before, unchanged.
+ */
+export function PrepDocView({ doc, markdownHref }: { doc: PrepDocRow; markdownHref?: string }) {
   const content: PrepDocContent = doc.content;
   if (content.version === 2) {
-    return <PrepDocV2 doc={doc} content={content} />;
+    return <PrepDocV2 doc={doc} content={content} markdownHref={markdownHref} />;
   }
-  return <LegacyPrepDoc doc={doc} content={content} />;
+  return <LegacyPrepDoc doc={doc} content={content} markdownHref={markdownHref} />;
 }

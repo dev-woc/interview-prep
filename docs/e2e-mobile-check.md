@@ -3,9 +3,9 @@
 Acceptance criterion (b): *the page is readable and usable at a mobile-width
 viewport.*
 
-This records how that was checked, and what was actually observed. **The check
-was run and passed** — see "Observed result" below. The screenshots it produced
-are deliberately not committed (see "What is not committed").
+This records how that was checked and what was actually observed. **The check was
+run and passed** — see "Observed result". Screenshots are deliberately not
+committed (see "What is not committed").
 
 ## Environment
 
@@ -13,13 +13,13 @@ are deliberately not committed (see "What is not committed").
 | --- | --- |
 | Node | v24.24.0 |
 | Next.js | 16.5.1 (Turbopack build) |
-| Postgres | `postgres:16` in Docker (throwaway container) |
-| Docker | 29.1.3 |
-| Playwright | 1.66.0, via `npx` |
-| Chromium | `chromium-1259` (Playwright's bundled Chrome for Testing) |
+| Postgres | PGlite 0.6.3 (PostgreSQL 19.0, WASM) over TCP — see "Postgres" below |
+| Playwright | 1.66.0, resolved from the `npx` cache |
+| Chromium | 160.0.8195.19 (Playwright's bundled Chrome for Testing) |
 
 Playwright is **not** a dependency of this project and is not added to
-`package.json`. The check drives the `npx`-resolved copy, so nothing about the
+`package.json`. `scripts/mobile-check.mjs` resolves an existing install — the
+normal resolution path first, then the `npx` cache — so nothing about the
 project's dependency graph changes.
 
 **Headless only.** This machine has no display. Every browser launch used
@@ -29,19 +29,37 @@ inspected from screenshots instead of from a window.
 
 ## Steps
 
-### 1. Throwaway Postgres
+### 1. Postgres
 
-Never a shared or production database — a container that is removed on exit:
+The intended path is a throwaway `postgres:16` Docker container. **Docker was not
+available to this run** — the command is not on the sandbox's allow-list — so the
+substitute was PGlite (real Postgres compiled to WASM) exposed over a TCP socket
+with `@electric-sql/pglite-socket`, which speaks enough of the wire protocol for
+`pg` to connect to it. Both packages were installed with `--no-save`, so
+`package.json` is unchanged and neither is a project dependency.
 
 ```bash
-docker run --rm --name way124-pg \
-  -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
+npm install --no-save @electric-sql/pglite @electric-sql/pglite-socket
+node <pglite-socket-server> 55432   # in-memory cluster, gone when the process exits
 ```
+
+This is a genuine Postgres engine — `select version()` reported
+`PostgreSQL 19.0 (PGlite 0.6.3)` and `gen_random_uuid()` works — running the
+committed migration unmodified. It is **not** a shared or production database: it
+is in-memory and disappears with the process. The connection string
+(`postgres://postgres:postgres@127.0.0.1:55432/postgres`) pointed at localhost
+only and was never written to any file in the repo.
+
+The socket server needs `maxConnections` above the default of 1: `pg.Pool` in
+`lib/db.ts` is configured `max: 5`, and the doc route opens a second connection as
+soon as `generateMetadata` and the page body overlap in one request. With the
+default the extra connection is dropped mid-flight and surfaces as
+`Error: Connection terminated unexpectedly`.
 
 ### 2. Schema
 
 ```bash
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm run db:migrate
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/postgres npm run db:migrate
 ```
 
 Applied `db/migrations/0001_create_prep_docs.sql` — the committed migration file,
@@ -50,96 +68,111 @@ unmodified.
 ### 3. Build and serve
 
 ```bash
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm run build
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres PORT=3100 npm start
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/postgres npm run build
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/postgres npm run start -- -p 3100
 ```
 
-Port 3100 rather than 3000, so the check cannot collide with a dev server
-someone left running.
+Port 3100 rather than 3000, so the check cannot collide with a dev server someone
+left running.
 
-### 4. Drive the flow headlessly at 375x812
+### 4. Drive the flow
 
-A script launched Chromium at a 375x812 viewport (iPhone-class, the narrow end of
-the "mobile-width" range) and did:
+The form was submitted through real headless Chromium — filling `#resume`,
+`#role` and `#company` on `/` and clicking submit — rather than by hand-rolling
+the POST, because Next 16's server-action payload is an encrypted `$ACTION_*`
+field set. The submit followed the action's redirect to `/doc/<token>`.
 
-1. `GET /`, fill in resume + role + company, submit, follow the redirect to
-   `/doc/<token>`.
-2. On `/doc/<token>`: screenshot, and evaluate
-   `document.documentElement.scrollWidth <= window.innerWidth`.
-3. `GET /resume`, paste resume text, click **Extract resume**, confirm the
-   handoff form appears, then fill in role + company and submit that form —
-   exercising the upload → generate path that WAY-124 added.
-4. On the resulting `/doc/<token>`: measure overflow again.
+Inputs: a synthetic resume ("Alex Sample", an `example.invalid` address, a
+fictional employer), role "Software Engineer", company "Anthropic" (a real
+Wikipedia subject, so the keyless default provider returns real sources).
 
-Horizontal overflow was measured as
-`document.documentElement.scrollWidth <= window.innerWidth`, and when it failed
-the script also listed every element whose `getBoundingClientRect().right`
-exceeded the viewport, so a failure would name the culprit rather than just
-report a number.
+### 5. Mobile check
 
-### 5. Inspect the screenshots
+```bash
+node scripts/mobile-check.mjs http://localhost:3100 /doc/<token>
+```
 
-Full-page shots of the doc page are ~25,000 px tall at this width, which is not
-something a person can read. So the layout was also captured as three
-viewport-sized (375x812) screenshots — top of the page, the **Likely questions**
-section, and the **Sources** section — and looked at directly.
+The script measures `document.documentElement.scrollWidth <= window.innerWidth` at
+375x812 and 320x640, asserts a `Sources` heading exists and that the
+**View as Markdown** link is present and points at a `/markdown` URL, and writes a
+screenshot per viewport to `$TMPDIR/interview-prep-mobile-check` (outside the
+repo, so it cannot be committed).
+
+When overflow *is* detected the script lists every element whose
+`getBoundingClientRect().right` crosses the viewport, so a failure names the
+culprit instead of just reporting a number.
 
 ## Observed result
 
-All measurements below are from the run on 2026-12-12. Inputs: a synthetic
-resume, role "Software Engineer", company "Anthropic" (a real Wikipedia subject,
-so the keyless default provider returns real sources).
+All measurements are from the run on **2026-12-12**.
 
-| Page | `scrollWidth` | `innerWidth` | Overflow |
-| --- | --- | --- | --- |
-| `/` | 375 | 375 | none |
-| `/doc/<token>` (from `/`) | 375 | 375 | none |
-| `/resume`, before extraction | 375 | 375 | none |
-| `/resume`, after extraction (handoff form visible) | 375 | 375 | none |
-| `/doc/<token>` (from `/resume`) | 375 | 375 | none |
+| Page | Viewport | `scrollWidth` | `innerWidth` | Overflow |
+| --- | --- | --- | --- | --- |
+| `/doc/<token>` | 375x812 | 375 | 375 | none |
+| `/doc/<token>` | 320x640 | 320 | 320 | none |
 
 Other observations from the same run:
 
-- The redirect from `/` landed on `/doc/6aa5745b-252f-445c-a401-605f3b94d72f` —
-  a well-formed UUIDv4, as expected.
-- The page's `h1` read `Interview prep: Software Engineer at Anthropic`.
-- The `h2` sections were `Company research`, `Likely questions`, `Sources`.
-- The Sources list rendered **6** entries, each an `<li id="source-N">` linking to
-  a real `en.wikipedia.org` page — acceptance criterion (c), confirmed on a real
-  render rather than only in the mocked test.
-- The `/resume` path worked end to end: extraction succeeded, the handoff form
-  appeared, its hidden input carried the extracted text verbatim (269 characters,
-  exact match against what was pasted), and submitting it redirected to
-  `/doc/40b9497b-9aac-4c6b-ac68-9451a2e993e9`.
-- Reading the viewport screenshots: the heading wraps to two lines without
-  clipping, body text is comfortably readable at 375px, the citation markers sit
-  as superscripts without colliding with the text, quoted excerpts wrap inside
-  their blockquotes, and the numbered source list wraps long titles
-  ("Anthropic–United States Department of Defense dispute") across lines rather
-  than overflowing.
+- The redirect from `/` landed on `/doc/5b7a4834-33ea-4243-ac81-eb55c38cb64a` — a
+  well-formed UUIDv4.
+- The page's `h1` read `Interview prep: Software Engineer at Anthropic`, and the
+  `h2` sections were `Company research`, `Likely questions`, `Sources`.
+- Research ran **online** against the keyless Wikipedia provider and returned **6
+  real sources** (all `en.wikipedia.org`), so the Sources list rendered with real
+  entries and no "No sources" note. This is the online path; the offline path
+  (`no_info` / `search_failed`) is covered by the hermetic test in
+  `__tests__/e2e.output-page.test.tsx`, not by this run.
+- The **View as Markdown** link rendered with
+  `href="/doc/5b7a4834-33ea-4243-ac81-eb55c38cb64a/markdown"` — the token of the
+  doc it was on. Note this run confirms the *link* renders; the `/markdown` route
+  itself is owned by a separate change and was deliberately not exercised here.
+- Reading the 320x640 screenshot: the heading wraps to three lines without
+  clipping, the markdown link and notice block are legible, body text is
+  comfortable, and the bulleted research facts wrap inside their list indent.
 
-**Result: PASS.** No horizontal overflow at 375px on any page, on either entry
-path, and the doc page is readable at that width.
+### Tap targets (measured, not eyeballed)
+
+A one-off in-browser measurement at 320px, on the real rendered page:
+
+| Metric | Result |
+| --- | --- |
+| Citation `[n]` links | 15 |
+| Overlapping citation hit areas | **0** |
+| Source links under 44px in either dimension | **0** (smallest 78x44; wrapped titles 268x54) |
+| Citations whose hit area crosses the viewport edge | 0 |
+| Body font size | 17px |
+
+The overlap count is the one that matters. An earlier revision of this change
+gave each citation a 44x44 hit overlay; consecutive facts sit about 33px apart, so
+those overlays overlapped in an ~11px band and a tap in that band would have
+followed the *wrong* `[n]` to the wrong source. The overlay is now 44px wide and
+exactly as tall as the marker's own box, which is measured here as 0 overlaps
+across all 15 citations.
+
+**Result: PASS.** No horizontal overflow at either width, the Sources heading and
+markdown link are present, and every interactive target in the Sources list clears
+44px.
 
 ## What is not committed
 
-- **No screenshots.** They were written to a temp directory outside the repo and
-  deleted after the check.
-- **No generated doc.** The `/doc/<token>` rows live only in the throwaway
-  container, which was removed with `docker run --rm`; nothing was exported or
-  committed.
+- **No screenshots.** Written to a temp directory outside the repo.
+- **No generated doc.** The `/doc/<token>` rows lived only in the in-memory
+  Postgres, which disappeared with the process.
 - **No `.env` file.** The connection string was passed to the migration, build and
-  server as an environment variable, pointing at the local container only.
-- The driver script was temporary and has been deleted.
+  server as an environment variable, pointing at the local instance only.
+- The one-off driver and PGlite helper scripts were temporary and have been
+  deleted. `scripts/mobile-check.mjs` is the one that is kept, because it is the
+  repeatable part of this check.
 
 ## Re-running
 
-The steps above are the exact sequence. Two notes for whoever re-runs it:
+`scripts/mobile-check.mjs <baseUrl> <docPath>` is the whole repeatable check; run
+it against any live doc page. Two notes:
 
-- `next build` rewrites `next-env.d.ts` (it repoints the `.next/dev/types` imports
-  at `.next/types`). That file is not meant to be edited by hand, and this change
-  does not include it — restore it with `git checkout -- next-env.d.ts` after a
-  local build if you do not want it in your working tree.
 - Playwright needs `npx playwright install chromium` the first time. Do not add
-  Playwright to `package.json` for this; it is a one-off check, not a project
+  Playwright to `package.json` for this; it is a verification tool, not a project
   dependency.
+- `next build` rewrites `next-env.d.ts` (it repoints the `.next/dev/types` imports
+  at `.next/types`). That file is not meant to be edited by hand; restore it with
+  `git checkout -- next-env.d.ts` after a local build if you do not want it in
+  your working tree.
