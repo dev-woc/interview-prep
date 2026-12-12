@@ -21,12 +21,34 @@
  * leakage").
  */
 
-import { useActionState, useState, type CSSProperties, type FormEvent } from 'react';
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+} from 'react';
 import { generatePrepDoc, type GenerateState } from '@/app/actions';
+import { FieldError, FormAlert } from '@/app/components/form-feedback';
 import { MAX_UPLOAD_BYTES } from '@/lib/resume/constants';
 import type { ResumeIntakeResult } from '@/lib/resume/types';
 
 const initialState: GenerateState = { error: null };
+
+/** The visible fields of the generate step; the resume rides in a hidden input. */
+type GenerateField = 'role' | 'company';
+type GenerateFieldErrors = Partial<Record<GenerateField, string>>;
+
+/** Field order, which is also the order focus looks for the first invalid one. */
+const GENERATE_FIELDS: readonly GenerateField[] = ['role', 'company'];
+
+/** The same per-field messages the server action returns, so both paths read alike. */
+const REQUIRED_MESSAGES: Record<GenerateField, string> = {
+  role: 'Role is required.',
+  company: 'Company is required.',
+};
+const ALL_REQUIRED = 'Resume, role, and company are all required.';
 
 /** Full-width fields that do not overflow a narrow phone screen. */
 const fieldStyle = { width: '100%', boxSizing: 'border-box' } as const;
@@ -75,6 +97,51 @@ async function readErrorMessage(response: Response): Promise<string> {
  */
 export function GenerateFromResume({ resumeText }: { resumeText: string }) {
   const [state, formAction, pending] = useActionState(generatePrepDoc, initialState);
+  const [clientErrors, setClientErrors] = useState<GenerateFieldErrors>({});
+  const [clientMessage, setClientMessage] = useState<string | null>(null);
+
+  const roleRef = useRef<HTMLInputElement>(null);
+  const companyRef = useRef<HTMLInputElement>(null);
+
+  const fieldErrors: GenerateFieldErrors = {
+    role: state.fieldErrors?.role,
+    company: state.fieldErrors?.company,
+    ...clientErrors,
+  };
+  // A server `fieldErrors.resume` has no visible field here (the resume is the
+  // hidden input), so it reaches the user through the form-level alert only.
+  const alertMessage = clientMessage ?? state.error ?? state.fieldErrors?.resume ?? null;
+
+  // After each action result, move focus to the first field the server rejected.
+  useEffect(() => {
+    const elements = { role: roleRef, company: companyRef };
+    const first = GENERATE_FIELDS.find((field) => state.fieldErrors?.[field]);
+    if (first) elements[first].current?.focus();
+  }, [state]);
+
+  // Whitespace passes `required`; catch it here and skip the server round-trip.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    const elements = { role: roleRef, company: companyRef };
+    const errors: GenerateFieldErrors = {};
+    for (const field of GENERATE_FIELDS) {
+      if ((elements[field].current?.value ?? '').trim() === '') {
+        errors[field] = REQUIRED_MESSAGES[field];
+      }
+    }
+    const first = GENERATE_FIELDS.find((field) => errors[field]);
+    if (first) {
+      event.preventDefault();
+      setClientErrors(errors);
+      setClientMessage(ALL_REQUIRED);
+      elements[first].current?.focus();
+      return;
+    }
+    setClientErrors({});
+    setClientMessage(null);
+  }
+
+  const roleError = fieldErrors.role;
+  const companyError = fieldErrors.company;
 
   return (
     <section aria-labelledby="generate-heading" style={styles.generate}>
@@ -85,46 +152,50 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
         Enter the role and company. The resume text above is sent with this
         request only; it is not saved to your browser.
       </p>
-      <form action={formAction}>
+      <form action={formAction} onSubmit={handleSubmit}>
         <input type="hidden" name="resume" value={resumeText} />
         <div style={styles.field}>
           <label htmlFor="generate-role" style={styles.label}>
             Role
           </label>
           <input
+            ref={roleRef}
             id="generate-role"
             name="role"
             type="text"
             required
             maxLength={200}
+            defaultValue={state.values?.role ?? ''}
+            aria-invalid={roleError ? true : undefined}
+            aria-describedby={roleError ? 'generate-role-error' : undefined}
             style={fieldStyle}
           />
+          <FieldError id="generate-role-error" message={roleError} />
         </div>
         <div style={styles.field}>
           <label htmlFor="generate-company" style={styles.label}>
             Company
           </label>
           <input
+            ref={companyRef}
             id="generate-company"
             name="company"
             type="text"
             required
             maxLength={200}
+            defaultValue={state.values?.company ?? ''}
+            aria-invalid={companyError ? true : undefined}
+            aria-describedby={companyError ? 'generate-company-error' : undefined}
             style={fieldStyle}
           />
+          <FieldError id="generate-company-error" message={companyError} />
         </div>
         {/*
-         * Alert region, always mounted so the change is announced — the same
-         * pattern the extraction form above uses. An empty node announces
-         * nothing; populating it announces the failure.
+         * Alert region, always mounted (inside FormAlert) so the change is
+         * announced. An empty node announces nothing; populating it announces
+         * the failure.
          */}
-        <div role="alert">
-          {state.error ? (
-            <p style={styles.error}>
-              <strong>Error:</strong> {state.error}
-            </p>
-          ) : null}
-        </div>
+        <FormAlert message={alertMessage} />
 
         <button type="submit" disabled={pending} style={styles.button}>
           {pending ? 'Generating…' : 'Generate prep doc'}
