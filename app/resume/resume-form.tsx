@@ -19,11 +19,20 @@
  * uploaded PDF can become a shareable prep doc without a round trip through
  * any storage. See `docs/PRD.md` ("Resume handling", "Risks" → "Resume
  * leakage").
+ *
+ * ## Text longer than a prep doc accepts
+ *
+ * Extraction accepts far more text than generation does. When the extracted
+ * text trims to more than `MAX_GENERATE_RESUME_CHARS`, the read-only preview is
+ * dropped and the generate form shows the text in an editable textarea, with a
+ * warning, a live counter, and its submit controls disabled until the text
+ * fits. The edited draft is still React state only, and still leaves the page
+ * only inside the generate POST body.
  */
 
 import { useActionState, useState, type CSSProperties, type FormEvent } from 'react';
 import { generatePrepDoc, type GenerateState } from '@/app/actions';
-import { MAX_UPLOAD_BYTES } from '@/lib/resume/constants';
+import { MAX_GENERATE_RESUME_CHARS, MAX_UPLOAD_BYTES } from '@/lib/resume/constants';
 import type { ResumeIntakeResult } from '@/lib/resume/types';
 
 const initialState: GenerateState = { error: null };
@@ -65,16 +74,49 @@ async function readErrorMessage(response: Response): Promise<string> {
   return `That resume could not be processed (HTTP ${response.status}).`;
 }
 
+/** "20,000"-style formatting, fixed to en-US so server and client agree. */
+function formatCount(n: number): string {
+  return n.toLocaleString('en-US');
+}
+
+/** True when the text is too long for the generate action to accept. */
+function isOverGenerateLimit(text: string): boolean {
+  return text.trim().length > MAX_GENERATE_RESUME_CHARS;
+}
+
 /**
  * Second intake step: turn already-extracted resume text into a prep doc.
  *
  * Presentational and self-contained. The extracted text arrives as a prop and
- * is carried to the server action as a hidden field, so the whole request stays
+ * is carried to the server action in the form body, so the whole request stays
  * a single POST body — no URL, no router state, no storage. That is what makes
  * an uploaded PDF a usable starting point instead of a dead end.
+ *
+ * ## Over the generate limit
+ *
+ * Extraction accepts far more text than the generate action does. When the
+ * extracted text trims to more than `MAX_GENERATE_RESUME_CHARS`, the hidden
+ * field is replaced by an editable textarea inside this form, with a warning
+ * and a live character counter. Role, company and the submit button sit in a
+ * fieldset that stays disabled until the draft fits, so the user can trim the
+ * resume here instead of hitting a server error they cannot fix. Once the
+ * textarea is shown it stays shown, even after the draft drops below the
+ * limit, so it never vanishes mid-edit. A new extraction remounts this
+ * component (see the `key` in `ResumeForm`), which resets the draft.
+ *
+ * Role and company are controlled so their values survive a failed action:
+ * React 19 resets uncontrolled fields after a form action completes.
  */
 export function GenerateFromResume({ resumeText }: { resumeText: string }) {
   const [state, formAction, pending] = useActionState(generatePrepDoc, initialState);
+  const [draft, setDraft] = useState(resumeText);
+  const [editable] = useState(() => isOverGenerateLimit(resumeText));
+  const [role, setRole] = useState('');
+  const [company, setCompany] = useState('');
+
+  const draftLength = draft.trim().length;
+  const over = draftLength > MAX_GENERATE_RESUME_CHARS;
+  const limit = formatCount(MAX_GENERATE_RESUME_CHARS);
 
   return (
     <section aria-labelledby="generate-heading" style={styles.generate}>
@@ -82,53 +124,96 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
         Generate a prep doc
       </h3>
       <p style={styles.help}>
-        Enter the role and company. The resume text above is sent with this
-        request only; it is not saved to your browser.
+        Enter the role and company. The resume text {editable ? 'below' : 'above'}{' '}
+        is sent with this request only; it is not saved to your browser.
       </p>
       <form action={formAction}>
-        <input type="hidden" name="resume" value={resumeText} />
-        <div style={styles.field}>
-          <label htmlFor="generate-role" style={styles.label}>
-            Role
-          </label>
-          <input
-            id="generate-role"
-            name="role"
-            type="text"
-            required
-            maxLength={200}
-            style={fieldStyle}
-          />
-        </div>
-        <div style={styles.field}>
-          <label htmlFor="generate-company" style={styles.label}>
-            Company
-          </label>
-          <input
-            id="generate-company"
-            name="company"
-            type="text"
-            required
-            maxLength={200}
-            style={fieldStyle}
-          />
-        </div>
-        {/*
-         * Alert region, always mounted so the change is announced — the same
-         * pattern the extraction form above uses. An empty node announces
-         * nothing; populating it announces the failure.
-         */}
-        <div role="alert">
-          {state.error ? (
-            <p style={styles.error}>
-              <strong>Error:</strong> {state.error}
+        {editable ? (
+          <>
+            <p id="resume-limit-warning" role="status" style={styles.warning}>
+              {`This resume is ${formatCount(draftLength)} characters; generating a prep doc accepts at most ${limit}. `}
+              {over ? 'Trim it below to continue.' : 'It fits now.'}
+            </p>
+            <div style={styles.field}>
+              <label htmlFor="generate-resume" style={styles.label}>
+                Resume text (edit to fit)
+              </label>
+              <textarea
+                id="generate-resume"
+                name="resume"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                rows={16}
+                aria-describedby="resume-limit-warning generate-resume-count"
+                aria-invalid={over}
+                style={styles.textarea}
+              />
+              <p id="generate-resume-count" aria-live="polite" style={styles.help}>
+                {`${formatCount(draftLength)} / ${limit} characters`}
+              </p>
+            </div>
+          </>
+        ) : (
+          <input type="hidden" name="resume" value={draft} />
+        )}
+        <fieldset disabled={over} style={styles.fieldset}>
+          <div style={styles.field}>
+            <label htmlFor="generate-role" style={styles.label}>
+              Role
+            </label>
+            <input
+              id="generate-role"
+              name="role"
+              type="text"
+              required
+              maxLength={200}
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+              style={fieldStyle}
+            />
+          </div>
+          <div style={styles.field}>
+            <label htmlFor="generate-company" style={styles.label}>
+              Company
+            </label>
+            <input
+              id="generate-company"
+              name="company"
+              type="text"
+              required
+              maxLength={200}
+              value={company}
+              onChange={(event) => setCompany(event.target.value)}
+              style={fieldStyle}
+            />
+          </div>
+          {/*
+           * Alert region, always mounted so the change is announced — the same
+           * pattern the extraction form above uses. An empty node announces
+           * nothing; populating it announces the failure.
+           */}
+          <div role="alert">
+            {state.error ? (
+              <p style={styles.error}>
+                <strong>Error:</strong> {state.error}
+              </p>
+            ) : null}
+          </div>
+
+          <button
+            type="submit"
+            disabled={pending}
+            aria-describedby={over ? 'generate-disabled-reason' : undefined}
+            style={styles.button}
+          >
+            {pending ? 'Generating…' : 'Generate prep doc'}
+          </button>
+          {over ? (
+            <p id="generate-disabled-reason" style={styles.help}>
+              {`Generate is disabled until the resume is ${limit} characters or fewer.`}
             </p>
           ) : null}
-        </div>
-
-        <button type="submit" disabled={pending} style={styles.button}>
-          {pending ? 'Generating…' : 'Generate prep doc'}
-        </button>
+        </fieldset>
       </form>
     </section>
   );
@@ -140,6 +225,9 @@ export default function ResumeForm() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ResumeIntakeResult | null>(null);
   const [pending, setPending] = useState(false);
+  // Bumped on every successful extraction and used as the generate form's
+  // `key`, so a new extraction remounts it and resets the editable draft.
+  const [extraction, setExtraction] = useState(0);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -192,6 +280,7 @@ export default function ResumeForm() {
         typeof (data as { text: unknown }).text === 'string'
       ) {
         setResult(data as ResumeIntakeResult);
+        setExtraction((n) => n + 1);
       } else {
         setError('The server returned an unexpected response. Please try again.');
       }
@@ -236,6 +325,9 @@ export default function ResumeForm() {
           <p style={styles.help}>
             Maximum file size: {formatUploadLimit(MAX_UPLOAD_BYTES)}.
           </p>
+          <p style={styles.help}>
+            Prep docs accept up to {formatCount(MAX_GENERATE_RESUME_CHARS)} characters.
+          </p>
         </div>
 
         <button type="submit" disabled={pending} style={styles.button}>
@@ -275,8 +367,14 @@ export default function ResumeForm() {
               : null}
             {` · ${result.characters.toLocaleString()} characters`}
           </p>
-          <pre style={styles.pre}>{result.text}</pre>
-          <GenerateFromResume resumeText={result.text} />
+          {/*
+           * Over the generate limit, the editable textarea in the generate form
+           * replaces this read-only preview rather than duplicating it.
+           */}
+          {isOverGenerateLimit(result.text) ? null : (
+            <pre style={styles.pre}>{result.text}</pre>
+          )}
+          <GenerateFromResume key={extraction} resumeText={result.text} />
         </section>
       ) : null}
     </>
@@ -336,4 +434,13 @@ const styles: Record<string, CSSProperties> = {
     borderTop: '1px solid',
   },
   generateHeading: { marginTop: 0, marginBottom: '0.25rem' },
+  // Groups the generate controls so one `disabled` covers them all, without
+  // drawing the browser's default fieldset box.
+  fieldset: { border: 0, margin: 0, padding: 0, minWidth: 0 },
+  warning: {
+    border: '1px solid',
+    borderLeftWidth: '4px',
+    padding: '0.5rem 0.75rem',
+    margin: '1rem 0',
+  },
 };
