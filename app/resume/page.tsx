@@ -7,6 +7,7 @@
  * client JavaScript.
  */
 
+import Link from 'next/link';
 import ResumeForm from './resume-form';
 
 export default function ResumePage() {
@@ -15,8 +16,14 @@ export default function ResumePage() {
       <h1>Resume intake</h1>
       <p>
         Paste your resume text or upload a .txt or .pdf file. The extracted text
-        appears below and is kept in memory for the session only. It is not
-        saved to your browser.
+        appears below; after that you enter a role and a company to generate a
+        shareable prep doc. The resume text is kept in memory for the session
+        only and is not saved to your browser.
+      </p>
+      <p>
+        Prefer to skip extraction?{' '}
+        <Link href="/">Paste your resume on the home page</Link> and generate a
+        prep doc from there.
       </p>
       <ResumeForm />
     </main>

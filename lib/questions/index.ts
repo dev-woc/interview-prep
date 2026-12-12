@@ -7,9 +7,10 @@
  * preference — see `docs/resume-handling.md` and `lib/resume/safe-log.ts`, the one
  * sanctioned logger in this repo.
  *
- * Nothing in `app/` imports this yet: wiring the questions and the talking points
- * into `app/actions.ts`, `lib/prep-doc-content.ts` and `components/PrepDocView.tsx`
- * is owned by WAY-124.
+ * `app/actions.ts` imports both steps through `lib/prep-pipeline.ts`, which joins
+ * them with the research step and returns the stored v2 prep doc (WAY-124). The
+ * pipeline passes their output through unchanged, so the verbatim invariants
+ * asserted here hold all the way to `components/PrepDocView.tsx`.
  */
 
 export {

@@ -6,18 +6,40 @@ import {
   insertPrepDoc,
   isValidShareToken,
 } from '@/lib/prep-docs';
-import { buildPlaceholderContent } from '@/lib/prep-doc-content';
+import { buildPrepDocContent } from '@/lib/prep-pipeline';
+import type { SearchProvider } from '@/lib/research/search-provider';
 
 function fakePool() {
   const query = vi.fn();
   return { query, pool: { query } as unknown as Pool };
 }
 
-const content = buildPlaceholderContent({
-  role: 'Engineer',
-  company: 'Acme',
-  resumeExcerpt: 'x',
-});
+/**
+ * A real v2 document, built through the pipeline with an injected provider so this
+ * test needs no network and no database. Built once and shared: it is immutable.
+ */
+const provider: SearchProvider = {
+  name: 'fake',
+  search: vi.fn().mockResolvedValue([
+    {
+      title: 'Acme',
+      url: 'https://example.com/acme',
+      snippet: 'Acme makes anvils and other heavy industrial goods.',
+      publishedDate: null,
+    },
+  ]),
+};
+
+const content = await buildPrepDocContent(
+  {
+    resumeText:
+      'Acme - Engineer\n- Cut build times by 40% by replacing the legacy bundler with a cached pipeline.',
+    role: 'Engineer',
+    company: 'Acme',
+  },
+  provider,
+  new Date('2026-12-12T00:00:00.000Z'),
+);
 
 describe('isValidShareToken', () => {
   it('accepts a valid v4 UUID', () => {

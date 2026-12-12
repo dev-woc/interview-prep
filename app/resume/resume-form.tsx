@@ -14,13 +14,22 @@
  * database), and no copy of it is put in the URL — not a query parameter, not
  * a hash, and nothing passed to the router. The server is stateless too (see
  * `app/api/resume/route.ts`), so downstream features re-send the text per
- * request rather than reading it back from anywhere. See `docs/PRD.md`
- * ("Resume handling", "Risks" → "Resume leakage").
+ * request rather than reading it back from anywhere. Once extracted, the text
+ * is re-sent only inside the POST body of the generate form below, so an
+ * uploaded PDF can become a shareable prep doc without a round trip through
+ * any storage. See `docs/PRD.md` ("Resume handling", "Risks" → "Resume
+ * leakage").
  */
 
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useActionState, useState, type CSSProperties, type FormEvent } from 'react';
+import { generatePrepDoc, type GenerateState } from '@/app/actions';
 import { MAX_UPLOAD_BYTES } from '@/lib/resume/constants';
 import type { ResumeIntakeResult } from '@/lib/resume/types';
+
+const initialState: GenerateState = { error: null };
+
+/** Full-width fields that do not overflow a narrow phone screen. */
+const fieldStyle = { width: '100%', boxSizing: 'border-box' } as const;
 
 /** Readable file size for the human-facing summary line. */
 function formatBytes(bytes: number): string {
@@ -54,6 +63,75 @@ async function readErrorMessage(response: Response): Promise<string> {
     // Non-JSON error body: fall through to the status-based fallback below.
   }
   return `That resume could not be processed (HTTP ${response.status}).`;
+}
+
+/**
+ * Second intake step: turn already-extracted resume text into a prep doc.
+ *
+ * Presentational and self-contained. The extracted text arrives as a prop and
+ * is carried to the server action as a hidden field, so the whole request stays
+ * a single POST body — no URL, no router state, no storage. That is what makes
+ * an uploaded PDF a usable starting point instead of a dead end.
+ */
+export function GenerateFromResume({ resumeText }: { resumeText: string }) {
+  const [state, formAction, pending] = useActionState(generatePrepDoc, initialState);
+
+  return (
+    <section aria-labelledby="generate-heading" style={styles.generate}>
+      <h3 id="generate-heading" style={styles.generateHeading}>
+        Generate a prep doc
+      </h3>
+      <p style={styles.help}>
+        Enter the role and company. The resume text above is sent with this
+        request only; it is not saved to your browser.
+      </p>
+      <form action={formAction}>
+        <input type="hidden" name="resume" value={resumeText} />
+        <div style={styles.field}>
+          <label htmlFor="generate-role" style={styles.label}>
+            Role
+          </label>
+          <input
+            id="generate-role"
+            name="role"
+            type="text"
+            required
+            maxLength={200}
+            style={fieldStyle}
+          />
+        </div>
+        <div style={styles.field}>
+          <label htmlFor="generate-company" style={styles.label}>
+            Company
+          </label>
+          <input
+            id="generate-company"
+            name="company"
+            type="text"
+            required
+            maxLength={200}
+            style={fieldStyle}
+          />
+        </div>
+        {/*
+         * Alert region, always mounted so the change is announced — the same
+         * pattern the extraction form above uses. An empty node announces
+         * nothing; populating it announces the failure.
+         */}
+        <div role="alert">
+          {state.error ? (
+            <p style={styles.error}>
+              <strong>Error:</strong> {state.error}
+            </p>
+          ) : null}
+        </div>
+
+        <button type="submit" disabled={pending} style={styles.button}>
+          {pending ? 'Generating…' : 'Generate prep doc'}
+        </button>
+      </form>
+    </section>
+  );
 }
 
 export default function ResumeForm() {
@@ -127,54 +205,61 @@ export default function ResumeForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <div style={styles.field}>
-        <label htmlFor="resume-text" style={styles.label}>
-          Paste resume text
-        </label>
-        <textarea
-          id="resume-text"
-          name="text"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          rows={12}
-          style={styles.textarea}
-        />
-      </div>
+    <>
+      <form onSubmit={handleSubmit} noValidate>
+        <div style={styles.field}>
+          <label htmlFor="resume-text" style={styles.label}>
+            Paste resume text
+          </label>
+          <textarea
+            id="resume-text"
+            name="text"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            rows={12}
+            style={styles.textarea}
+          />
+        </div>
 
-      <div style={styles.field}>
-        <label htmlFor="resume-file" style={styles.label}>
-          Or upload a resume file (.txt or .pdf)
-        </label>
-        <input
-          id="resume-file"
-          name="file"
-          type="file"
-          accept=".txt,.pdf"
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          style={styles.input}
-        />
-        <p style={styles.help}>
-          Maximum file size: {formatUploadLimit(MAX_UPLOAD_BYTES)}.
-        </p>
-      </div>
+        <div style={styles.field}>
+          <label htmlFor="resume-file" style={styles.label}>
+            Or upload a resume file (.txt or .pdf)
+          </label>
+          <input
+            id="resume-file"
+            name="file"
+            type="file"
+            accept=".txt,.pdf"
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            style={styles.input}
+          />
+          <p style={styles.help}>
+            Maximum file size: {formatUploadLimit(MAX_UPLOAD_BYTES)}.
+          </p>
+        </div>
 
-      <button type="submit" disabled={pending} style={styles.button}>
-        {pending ? 'Extracting…' : 'Extract resume'}
-      </button>
+        <button type="submit" disabled={pending} style={styles.button}>
+          {pending ? 'Extracting…' : 'Extract resume'}
+        </button>
+
+        {/*
+         * Alert region, always mounted so the change is announced. An empty
+         * node announces nothing; populating it announces the failure.
+         */}
+        <div role="alert">
+          {error !== null ? (
+            <p style={styles.error}>
+              <strong>Error:</strong> {error}
+            </p>
+          ) : null}
+        </div>
+      </form>
 
       {/*
-       * Alert region, always mounted so the change is announced. An empty
-       * node announces nothing; populating it announces the failure.
+       * Rendered outside the extraction form above: the generate step below is
+       * its own form, and nesting one form inside another is invalid HTML. The
+       * two stay independent — submitting one never submits the other.
        */}
-      <div role="alert">
-        {error !== null ? (
-          <p style={styles.error}>
-            <strong>Error:</strong> {error}
-          </p>
-        ) : null}
-      </div>
-
       {result !== null ? (
         <section aria-labelledby="resume-result-heading" style={styles.result}>
           <h2 id="resume-result-heading" style={styles.resultHeading}>
@@ -191,9 +276,10 @@ export default function ResumeForm() {
             {` · ${result.characters.toLocaleString()} characters`}
           </p>
           <pre style={styles.pre}>{result.text}</pre>
+          <GenerateFromResume resumeText={result.text} />
         </section>
       ) : null}
-    </form>
+    </>
   );
 }
 
@@ -211,12 +297,14 @@ const styles: Record<string, CSSProperties> = {
   field: { marginBottom: '1rem', display: 'flex', flexDirection: 'column' },
   label: { fontWeight: 600, marginBottom: '0.25rem' },
   textarea: {
-    width: '100%',
+    ...fieldStyle,
     font: 'inherit',
     padding: '0.5rem',
     resize: 'vertical',
   },
-  input: { font: 'inherit' },
+  // A file input's intrinsic width is wider than a 375px viewport once the
+  // browser's own button and padding are added, so it is clamped the same way.
+  input: { ...fieldStyle, font: 'inherit' },
   help: { margin: '0.25rem 0 0', fontSize: '0.875rem' },
   button: {
     font: 'inherit',
@@ -242,4 +330,10 @@ const styles: Record<string, CSSProperties> = {
     maxHeight: '24rem',
     overflow: 'auto',
   },
+  generate: {
+    marginTop: '1.5rem',
+    paddingTop: '1rem',
+    borderTop: '1px solid',
+  },
+  generateHeading: { marginTop: 0, marginBottom: '0.25rem' },
 };
