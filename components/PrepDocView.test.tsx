@@ -545,6 +545,57 @@ describe('PrepDocView (v2) sources', () => {
 });
 
 // ---------------------------------------------------------------------------
+// v2 — the "View as Markdown" link
+// ---------------------------------------------------------------------------
+
+describe('PrepDocView markdown link', () => {
+  const MARKDOWN_HREF = '/doc/2f1c9b7e-0d3a-4a6f-9c2e-5b8d1f4a7c30/markdown';
+
+  it('renders the link with the given href when the prop is supplied (v2)', () => {
+    const html = renderToStaticMarkup(
+      <PrepDocView doc={makeV2Doc()} markdownHref={MARKDOWN_HREF} />,
+    );
+    expect(html).toContain('View as Markdown');
+    expect(html).toContain(`href="${MARKDOWN_HREF}"`);
+  });
+
+  it('renders the link in the v1 legacy rendering too', () => {
+    const html = renderToStaticMarkup(
+      <PrepDocView doc={makeDoc()} markdownHref={MARKDOWN_HREF} />,
+    );
+    expect(html).toContain('View as Markdown');
+    expect(html).toContain(`href="${MARKDOWN_HREF}"`);
+  });
+
+  it('renders nothing at all when the prop is absent (v2)', () => {
+    const html = renderV2();
+    expect(html).not.toContain('View as Markdown');
+    expect(html).not.toContain('/markdown');
+  });
+
+  it('renders nothing at all when the prop is absent (v1)', () => {
+    const html = renderToStaticMarkup(<PrepDocView doc={makeDoc()} />);
+    expect(html).not.toContain('View as Markdown');
+    expect(html).not.toContain('/markdown');
+  });
+
+  it('emits an anchor, not a button or a client-side link', () => {
+    const html = renderToStaticMarkup(
+      <PrepDocView doc={makeV2Doc()} markdownHref={MARKDOWN_HREF} />,
+    );
+    expect(html).toMatch(/<a[^>]*href="\/doc\/[^"]+\/markdown"[^>]*>View as Markdown<\/a>/);
+  });
+
+  it('escapes an href that tries to break out of the attribute', () => {
+    const html = renderToStaticMarkup(
+      <PrepDocView doc={makeV2Doc()} markdownHref={'/doc/x"><script>alert(1)</script>'} />,
+    );
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+  });
+});
+
+// ---------------------------------------------------------------------------
 // v2 — escaping
 // ---------------------------------------------------------------------------
 

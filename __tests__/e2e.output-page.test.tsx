@@ -25,9 +25,13 @@
  * The fixtures are obviously synthetic: `example.com` URLs, an `example.invalid`
  * contact address, a fictional company. Nothing here is a real prep doc.
  *
- * Assertions are on *contained content*, never on the exact full HTML of the page,
- * and never on the "View as Markdown" link/route that another change adds to
- * `PrepDocView`'s header — those are owned elsewhere and must not be pinned here.
+ * Assertions are on *contained content*, never on the exact full HTML of the page.
+ * The one exception is the "View as Markdown" link: this test asserts only that
+ * the page renders it with the right `href`, because that is the whole of this
+ * page's contract with the markdown export. The `/doc/<token>/markdown` route
+ * itself is owned by another change and is deliberately NOT exercised here — no
+ * request is made to it, so this test stays hermetic and does not pin its
+ * response shape, status code or content type.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -282,6 +286,19 @@ describe('end to end: resume + role + company in, rendered page out', () => {
 
     // The sources list is only as long as the hits that survived the relevance gate.
     expect(sourcesHtml).not.toContain('id="source-4"');
+  });
+
+  it('renders a "View as Markdown" link pointing at the token’s markdown URL', async () => {
+    const { html, token } = await generateAndRender();
+
+    // The href is built from the token that was actually redirected to, so the
+    // link cannot drift from the doc it is on.
+    expect(html).toContain(`href="/doc/${token}/markdown"`);
+    expect(html).toContain('View as Markdown');
+
+    // It is a plain anchor to a server-rendered document, not a client route.
+    expect(html).toContain('<a');
+    expect(html).not.toContain('<script>');
   });
 
   it('never puts the raw, unquoted resume contact block in the page', async () => {

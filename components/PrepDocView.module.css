@@ -11,7 +11,14 @@
 
 .page {
   display: block;
-  max-width: 48rem;
+  /*
+   * 40rem, not the 48rem this started at. At the 17px base font, 48rem (768px)
+   * is roughly 85-93 characters per line, above the 45-75 range that reads
+   * comfortably. 40rem (640px) lands around 72-78, at the top of the range, and
+   * costs nothing at 320-414px where the viewport is already the constraint.
+   * This is a width tweak, not a redesign: no spacing, type or structure changes.
+   */
+  max-width: 40rem;
   margin: 0 auto;
 }
 
@@ -30,14 +37,37 @@
 
 .meta {
   margin-block: 0 0.5rem;
-  font-size: 0.875rem;
+  /* 1rem, not 0.875rem: nothing in the doc drops below the 16px base. */
+  font-size: 1rem;
   color: light-dark(#5a5a5a, #b0b0b0);
+}
+
+/* --------------------------------------------------------- markdown link -- */
+
+.markdownRow {
+  margin-block: 0 0.5rem;
+}
+
+/*
+ * A standalone link on its own line, so it can simply *be* a full-size tap
+ * target. `inline-flex` + `min-height` gives a 44px hit area without padding
+ * arithmetic that would have to be re-checked every time the base font changes,
+ * and `align-items: center` keeps the label vertically centred in it.
+ *
+ * `overflow-wrap` is inherited insurance: the label is short and fixed, but the
+ * element must not be the one thing on the page that can push the layout wide.
+ */
+.markdownLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
 }
 
 .notice {
   margin-block: 0 0.5rem;
   padding: 0.5rem 0.75rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   border-inline-start: 3px solid light-dark(#c8c8c8, #555);
   background: light-dark(#f4f4f4, #1f1f1f);
   overflow-wrap: anywhere;
@@ -45,7 +75,7 @@
 
 .resumeNote {
   margin-block: 0 0.5rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   color: light-dark(#5a5a5a, #b0b0b0);
   overflow-wrap: anywhere;
 }
@@ -86,7 +116,41 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * The `[n]` citation marker, rendered as a superscript.
+ *
+ * ## Tap target
+ *
+ * The glyph box is roughly 32x25px, short of the ~44px a thumb wants. Growing the
+ * anchor itself would push the line box apart or, if the extra height were
+ * cancelled with negative margins, drag the superscript out of position. So the
+ * hit area is grown with a layout-neutral overlay: `::after` is empty, belongs to
+ * the anchor (so a tap on it activates the link), and adds no interactive element
+ * and no reflow.
+ *
+ * The overlay is 44px wide and exactly as tall as the marker's own box, which is
+ * the largest size that is safe here. A full 44x44 box is NOT safe: consecutive
+ * facts sit about 33px apart (line-height 1.6 at 17px, plus the 0.375rem fact
+ * margin), so two 44px-tall overlays would overlap in an ~11px band -- and in the
+ * research section every consecutive fact carries a citation, so that overlap is
+ * the normal case, not a corner case. Where two overlays overlap the later one in
+ * the DOM wins, so a thumb landing in that band would follow the wrong `[n]` to
+ * the wrong source. Wrong-navigation is a worse failure than a small target.
+ *
+ * `inset-block: 0` makes the height track the marker's own box, so the overlay can
+ * never reach a sibling: it stays correct by construction if the font size or line
+ * height changes later. Vertically that is ~25px, which clears the 24x24 minimum
+ * in WCAG 2.5.8 (AA); horizontally it is a full 44px. WCAG also exempts inline
+ * targets in a sentence from the target-size minimum, which is exactly this case.
+ *
+ * Horizontally the overlay extends 22px each way from the centre, i.e. 22 - 16 =
+ * 6px past the marker's own edge. That lands inside the body's 1rem padding and
+ * the list's 1.25rem indent, so it cannot create horizontal scroll. The citation
+ * is always the last thing on its line (it follows a fact or a blockquote), so
+ * there is no following text for it to overlap.
+ */
 .citation {
+  position: relative;
   display: inline-block;
   padding-block: 0.25rem;
   padding-inline: 0.25rem;
@@ -96,11 +160,20 @@
   overflow-wrap: anywhere;
 }
 
+.citation::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  inline-size: 44px;
+  transform: translateX(-50%);
+}
+
 /* ----------------------------------------------------------------- notes -- */
 
 .notes {
   margin-block: 0 1.5rem;
-  font-size: 0.875rem;
+  font-size: 1rem;
   color: light-dark(#5a5a5a, #b0b0b0);
   overflow-wrap: anywhere;
 }
@@ -139,9 +212,18 @@
   margin-block: 0 0.75rem;
 }
 
+/*
+ * The evidence list is the deepest nesting on the page: it sits inside
+ * `.questionList` (1.25rem indent), and each `.quote` inside it adds its own
+ * padding and border. At 320px that left roughly 26 characters per line. Trimming
+ * this one indent to 0.75rem (and the quote's inline padding to 0.5rem) recovers
+ * about 30px of text width at the narrow end -- still clearly indented under its
+ * question, but no longer the tightest column on the page. The outer lists keep
+ * their 1.25rem so the nesting hierarchy is still legible.
+ */
 .evidenceList {
   margin-block: 0 0.75rem;
-  padding-inline-start: 1.25rem;
+  padding-inline-start: 0.75rem;
 }
 
 .evidenceItem {
@@ -152,7 +234,7 @@
 .quote {
   margin-inline: 0;
   margin-block: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem;
   border-inline-start: 3px solid light-dark(#c8c8c8, #555);
   background: light-dark(#f4f4f4, #1f1f1f);
   font-style: italic;
@@ -202,27 +284,53 @@
   overflow-wrap: anywhere;
 }
 
-.sourceMeta {
-  margin-block: 0 0.25rem;
-  font-size: 0.875rem;
-  color: light-dark(#5a5a5a, #b0b0b0);
-  overflow-wrap: anywhere;
+/*
+ * Tap target for the source link.
+ *
+ * Scoped to `a.sourceTitle` so the non-link fallback (a source whose URL did not
+ * survive `safeHttpUrl`, rendered as a `<span>`) keeps its tight inline box --
+ * growing a non-interactive element would just add dead space. `inline-flex`
+ * rather than `display: block` so a short title still only occupies its own text
+ * width and does not turn the whole line into a link.
+ *
+ * Both dimensions need a floor, not just the height: a source titled "Home" or
+ * "News" is only ~30-40px wide, so `min-height` alone would leave a tall, thin
+ * target. `min-width` is safe on a wrapping title -- the text becomes an anonymous
+ * flex item with `overflow-wrap: anywhere`, so it wraps inside the box instead of
+ * pushing the box wider.
+ */
+a.sourceTitle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 /*
- * The hostname may legitimately be long and must wrap; the date must not. A
- * broken `2026-01-` / `02` reads as two numbers rather than a date, so the date
- * is kept on one line. It is short enough that this cannot reintroduce overflow.
+ * The hostname and date share this row and both wrap.
+ *
+ * The date is deliberately NOT `white-space: nowrap`. Keeping it on one line
+ * would read better -- a broken `2026-01-` / `02` looks like two numbers -- but
+ * `publishedDate` is stored exactly as the provider returned it, and Tavily
+ * passes `published_date` straight through with no format validation
+ * (lib/research/providers/tavily.ts). A provider emitting an RFC-1123 date would
+ * be ~29 characters of unbreakable text, which at 320px is a horizontal
+ * scrollbar -- a worse outcome than an ugly line break. In practice the dates are
+ * ISO (`2026-01-02`), which fits on one line at every supported width anyway, so
+ * the common case is unaffected and the pathological one degrades to a wrap.
  */
-.sourceDate {
-  white-space: nowrap;
+.sourceMeta {
+  margin-block: 0 0.25rem;
+  font-size: 1rem;
+  color: light-dark(#5a5a5a, #b0b0b0);
+  overflow-wrap: anywhere;
 }
 
 /* ----------------------------------------------------------- empty state -- */
 
 .empty {
   margin-block: 0 0.75rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   color: light-dark(#5a5a5a, #b0b0b0);
   overflow-wrap: anywhere;
 }
