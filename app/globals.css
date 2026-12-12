@@ -47,3 +47,49 @@ section {
   max-width: 48rem;
   margin: 0 auto;
 }
+
+/*
+ * Form feedback (WAY-178). Meaning never rests on colour alone: the alert has a
+ * "⚠" icon and an "Error:" label, and field errors are text linked through
+ * aria-describedby. Every pair below meets 4.5:1 in its scheme
+ * (light: #8a1c1c on #fdecea, #b00020 on white; dark: #ffd7d5 on #3a1212,
+ * #ff8a80 on the dark canvas).
+ */
+.form-alert {
+  border: 1px solid #b00020;
+  border-left-width: 4px;
+  background: #fdecea;
+  color: #8a1c1c;
+  padding: 0.5rem 0.75rem;
+  margin: 0 0 1rem;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.field-error {
+  color: #b00020;
+  font-size: 0.9375rem;
+  margin: 0.25rem 0 0;
+}
+
+[aria-invalid="true"] {
+  border-color: #b00020;
+  outline-color: #b00020;
+}
+
+@media (prefers-color-scheme: dark) {
+  .form-alert {
+    background: #3a1212;
+    color: #ffd7d5;
+    border-color: #ff8a80;
+  }
+
+  .field-error {
+    color: #ff8a80;
+  }
+
+  [aria-invalid="true"] {
+    border-color: #ff8a80;
+    outline-color: #ff8a80;
+  }
+}
