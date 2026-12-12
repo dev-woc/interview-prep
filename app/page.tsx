@@ -8,6 +8,9 @@ const initialState: GenerateState = { error: null };
 /** Full-width fields that do not overflow a narrow phone screen. */
 const fieldStyle = { width: '100%', boxSizing: 'border-box' } as const;
 
+/** A submit button big enough to hit with a thumb. */
+const buttonStyle = { minHeight: '24px' } as const;
+
 export default function Home() {
   const [state, formAction, pending] = useActionState(generatePrepDoc, initialState);
 
@@ -20,7 +23,7 @@ export default function Home() {
         lines from your resume.
       </p>
       <p>
-        <a href="/resume">Go to resume intake</a>
+        <a href="/resume">Resume intake (.txt/.pdf upload) — also generates a shareable doc</a>
       </p>
       <form action={formAction}>
         <div>
@@ -60,7 +63,7 @@ export default function Home() {
           />
         </div>
         {state.error ? <p role="alert">{state.error}</p> : null}
-        <button type="submit" disabled={pending}>
+        <button type="submit" disabled={pending} style={buttonStyle}>
           {pending ? 'Generating…' : 'Generate prep doc'}
         </button>
       </form>

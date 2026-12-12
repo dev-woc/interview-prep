@@ -131,6 +131,43 @@ no API keys required.
 4. Open <http://localhost:3000> and submit the form with a resume, a role and a
    company. You should be redirected to `/doc/<uuid>` with the generated doc.
 
+### The two entry points
+
+Both paths end at the same place — a shareable `/doc/<uuid>`:
+
+- **`/` (paste and generate).** Resume text, role and company in one form.
+  One submit, and you land on the doc.
+- **`/resume` (upload, then generate).** Paste text *or* upload a `.txt`/`.pdf`,
+  click **Extract resume**, and a second form appears below the extracted text
+  asking for the role and company. Submitting that generates the doc. This is
+  what makes an uploaded PDF a usable starting point: the extracted text is
+  carried straight into the generate form, so a PDF can become a prep doc
+  without being retyped.
+
+The extracted text stays in React state and in the POST body of that second
+form. It is never put in a URL, query, hash, router state, cookie, or browser
+storage — see [docs/resume-handling.md](docs/resume-handling.md).
+
+### Verifying the flow
+
+```bash
+npm test
+```
+
+runs the suite, including `__tests__/e2e.output-page.test.tsx` — a hermetic
+end-to-end test that drives the real server action and the real `/doc/<token>`
+route with the database, the search provider and `next/navigation` mocked, so it
+needs no Postgres and no network. It asserts the redirect target is a UUIDv4, the
+rendered page carries the heading, questions, talking points and the sourced
+`Sources` list, that an unknown token renders not-found, and that a run with no
+search provider still produces a page that says it has no sources rather than
+inventing facts. `__tests__/resume-form.handoff.test.tsx` covers the `/resume`
+handoff form.
+
+For the mobile-width check (acceptance criterion: readable and usable at a phone
+viewport), see [docs/e2e-mobile-check.md](docs/e2e-mobile-check.md) — it has the
+exact steps and the observed result.
+
 Company research uses the keyless Wikipedia provider by default. To use Tavily
 instead, set `TAVILY_API_KEY` in `.env.local` — it is read at request time and
 never logged. With neither configured the app still works: the research section
