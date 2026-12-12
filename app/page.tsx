@@ -1,80 +1,101 @@
 'use client';
 
+/**
+ * `/` — the paste-your-resume entry point.
+ *
+ * A Client Component (it uses `useActionState`), so it cannot export
+ * `metadata`; it inherits the root layout's default title, "Interview Prep".
+ * All presentation comes from the shared classes in `app/globals.css` —
+ * there are no inline styles here.
+ */
+
 import { useActionState } from 'react';
 import { generatePrepDoc, type GenerateState } from '@/app/actions';
+import { IntakeTabs } from '@/app/intake-tabs';
 
 const initialState: GenerateState = { error: null };
-
-/** Full-width fields that do not overflow a narrow phone screen. */
-const fieldStyle = { width: '100%', boxSizing: 'border-box' } as const;
-
-/** Keeps a comfortable gap between stacked field groups, even at 320px. */
-const fieldGroupStyle = { marginBottom: '1rem' } as const;
-
-/** Puts the label on its own line with a little breathing room above the control. */
-const labelStyle = { display: 'block', marginBottom: '0.25rem' } as const;
-
-/** A submit button big enough to hit with a thumb: at least 44x44. */
-const buttonStyle = {
-  minHeight: '44px',
-  padding: '0 1.25rem',
-  fontSize: '1rem',
-  cursor: 'pointer',
-} as const;
 
 export default function Home() {
   const [state, formAction, pending] = useActionState(generatePrepDoc, initialState);
 
   return (
     <main className="container">
-      <h1>interview-prep</h1>
-      <p>
-        Company research comes from live public web search — Wikipedia, or Tavily if
-        configured. Anyone with the share link can view the generated doc, and it quotes
-        lines from your resume.
-      </p>
-      <p>
-        <a href="/resume">Resume intake (.txt/.pdf upload) — also generates a shareable doc</a>
-      </p>
-      <form action={formAction}>
-        <div style={fieldGroupStyle}>
-          <label htmlFor="resume" style={labelStyle}>Resume</label>
+      <section className="hero">
+        <h1 className="hero__title">Interview Prep</h1>
+        <p className="hero__lead">
+          Turn your resume into a tailored interview prep doc for a specific role and
+          company — likely questions, STAR talking points, and company research with
+          sources.
+        </p>
+        <ol className="steps">
+          <li>Paste your resume</li>
+          <li>Enter the role and company</li>
+          <li>Get a shareable prep doc</li>
+        </ol>
+      </section>
+
+      <IntakeTabs current="paste" />
+
+      <form action={formAction} className="card">
+        <div className="field">
+          <label htmlFor="resume" className="label">
+            Resume
+          </label>
           <textarea
             id="resume"
             name="resume"
             rows={10}
             maxLength={20000}
             required
-            style={fieldStyle}
+            className="control"
+            placeholder="Paste the plain text of your resume here…"
           />
         </div>
-        <div style={fieldGroupStyle}>
-          <label htmlFor="role" style={labelStyle}>Role</label>
+        <div className="field">
+          <label htmlFor="role" className="label">
+            Role
+          </label>
           <input
             id="role"
             name="role"
             type="text"
             maxLength={200}
             required
-            style={fieldStyle}
+            className="control"
+            placeholder="e.g. Senior Frontend Engineer"
           />
         </div>
-        <div style={fieldGroupStyle}>
-          <label htmlFor="company" style={labelStyle}>Company</label>
+        <div className="field">
+          <label htmlFor="company" className="label">
+            Company
+          </label>
           <input
             id="company"
             name="company"
             type="text"
             maxLength={200}
             required
-            style={fieldStyle}
+            className="control"
+            placeholder="e.g. Acme Inc."
           />
         </div>
-        {state.error ? <p role="alert">{state.error}</p> : null}
-        <button type="submit" disabled={pending} style={buttonStyle}>
+        {/*
+         * Alert region, always mounted so the change is announced. An empty
+         * node announces nothing; populating it announces the failure.
+         */}
+        <div role="alert">
+          {state.error ? <p className="alert alert--error">{state.error}</p> : null}
+        </div>
+        <button type="submit" disabled={pending} className="btn btn--primary">
           {pending ? 'Generating…' : 'Generate prep doc'}
         </button>
       </form>
+
+      <p className="note">
+        Company research comes from public sources (Wikipedia, or Tavily web search when
+        enabled), and every claim links to its source. Anyone with your doc&apos;s share
+        link can view it, and it quotes lines from your resume.
+      </p>
     </main>
   );
 }
