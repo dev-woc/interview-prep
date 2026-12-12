@@ -12,6 +12,7 @@
 import { useActionState } from 'react';
 import { generatePrepDoc, type GenerateState } from '@/app/actions';
 import { IntakeTabs } from '@/app/intake-tabs';
+import { ResumeTextarea } from '@/app/resume-textarea';
 
 const initialState: GenerateState = { error: null };
 
@@ -41,15 +42,7 @@ export default function Home() {
           <label htmlFor="resume" className="label">
             Resume
           </label>
-          <textarea
-            id="resume"
-            name="resume"
-            rows={10}
-            maxLength={20000}
-            required
-            className="control"
-            placeholder="Paste the plain text of your resume here…"
-          />
+          <ResumeTextarea placeholder="Paste the plain text of your resume here…" />
         </div>
         <div className="field">
           <label htmlFor="role" className="label">

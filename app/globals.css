@@ -32,6 +32,8 @@
   --accent-soft: #e8edff;
   --danger: #c92a2a;
   --danger-soft: #fff1f0;
+  --warning: #b7791f;
+  --warning-soft: #fff8e6;
   --focus-ring: #2f54eb;
 
   --radius: 0.5rem;
@@ -58,6 +60,8 @@
     --accent-soft: #1f2645;
     --danger: #ff8787;
     --danger-soft: #2a1618;
+    --warning: #f0b429;
+    --warning-soft: #2b2410;
     --focus-ring: #8ea2ff;
   }
 }
@@ -467,7 +471,8 @@ input[type="file"]::file-selector-button:hover {
 
 /* A left border plus the text itself: colour is never the only signal. */
 .alert,
-.alert--error {
+.alert--error,
+.alert--warning {
   box-sizing: border-box;
   max-width: 100%;
   margin-block: 0 var(--space-4);
@@ -482,6 +487,20 @@ input[type="file"]::file-selector-button:hover {
   border-inline-start-color: var(--danger);
   background: var(--danger-soft);
   color: var(--text);
+}
+
+.alert--warning {
+  border-inline-start-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
+/* Groups controls so one `disabled` covers them all, without the browser's fieldset box. */
+.fieldset-reset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* --------------------------------------------------------------- result -- */
