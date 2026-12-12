@@ -33,7 +33,8 @@ export async function generateMetadata(props: {
     return { title: 'Prep doc not found', robots: NOINDEX };
   }
   return {
-    title: `Interview prep: ${doc.content.role} at ${doc.content.company}`,
+    // Rendered through the root layout's `%s · Interview Prep` template.
+    title: `${doc.content.role} at ${doc.content.company} — prep doc`,
     robots: NOINDEX,
   };
 }
