@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { generatePrepDoc, type GenerateState } from '@/app/actions';
+import { ResumeTextarea } from '@/app/resume-textarea';
 
 const initialState: GenerateState = { error: null };
 
@@ -39,14 +40,7 @@ export default function Home() {
       <form action={formAction}>
         <div style={fieldGroupStyle}>
           <label htmlFor="resume" style={labelStyle}>Resume</label>
-          <textarea
-            id="resume"
-            name="resume"
-            rows={10}
-            maxLength={20000}
-            required
-            style={fieldStyle}
-          />
+          <ResumeTextarea />
         </div>
         <div style={fieldGroupStyle}>
           <label htmlFor="role" style={labelStyle}>Role</label>
