@@ -24,7 +24,10 @@ export {
   extractResumeDetails,
   findContextHeading,
   findMetric,
+  leadingClause,
   linesMentioning,
+  outcomeClause,
+  siblingBullets,
   TECH_TERMS,
 } from './resume-details';
 export type { ResumeDetails } from './resume-details';
