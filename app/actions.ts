@@ -1,14 +1,14 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { buildPlaceholderContent } from '@/lib/prep-doc-content';
+import { buildPrepDocContent } from '@/lib/prep-pipeline';
 import { insertPrepDoc } from '@/lib/prep-docs';
+import { getSearchProvider } from '@/lib/research/search-provider';
 
 export type GenerateState = { error: string | null };
 
 const MAX_RESUME = 20_000;
 const MAX_FIELD = 200;
-const MAX_EXCERPT = 500;
 
 function readField(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -35,16 +35,22 @@ export async function generatePrepDoc(
 
   let shareToken: string;
   try {
-    // The share link is unauthenticated and public, so persist the minimum:
-    // a bounded excerpt of the resume, never the full text.
-    const resumeExcerpt =
-      resume.length > MAX_EXCERPT ? `${resume.slice(0, MAX_EXCERPT)}…` : resume;
-    const content = buildPlaceholderContent({ resumeExcerpt, role, company });
+    // `getSearchProvider()` is resolved here, at request time, never at module
+    // load, so an environment without `TAVILY_API_KEY` still works (it falls back
+    // to the keyless Wikipedia provider) and the provider is swappable in tests.
+    const content = await buildPrepDocContent(
+      { resumeText: resume, role, company },
+      getSearchProvider(),
+    );
     const inserted = await insertPrepDoc(content);
     shareToken = inserted.shareToken;
   } catch {
-    console.error('generatePrepDoc: failed to save prep doc');
-    return { error: 'Could not save your prep doc. Please try again.' };
+    // A fixed message only. The caught error could be a pg connection error whose
+    // text echoes the connection string, or anything else carrying request data,
+    // so it is never surfaced or logged. (Resume text must never be logged either;
+    // see docs/resume-handling.md and lib/resume/safe-log.ts.)
+    console.error('generatePrepDoc: failed to generate or save prep doc');
+    return { error: 'Could not generate your prep doc. Please try again.' };
   }
 
   // redirect throws, so it must stay outside the try/catch.

@@ -5,6 +5,9 @@ import { generatePrepDoc, type GenerateState } from '@/app/actions';
 
 const initialState: GenerateState = { error: null };
 
+/** Full-width fields that do not overflow a narrow phone screen. */
+const fieldStyle = { width: '100%', boxSizing: 'border-box' } as const;
+
 export default function Home() {
   const [state, formAction, pending] = useActionState(generatePrepDoc, initialState);
 
@@ -12,7 +15,9 @@ export default function Home() {
     <main>
       <h1>interview-prep</h1>
       <p>
-        Note: the generated content is placeholder content until the research pipeline lands.
+        Company research comes from live public web search — Wikipedia, or Tavily if
+        configured. Anyone with the share link can view the generated doc, and it quotes
+        lines from your resume.
       </p>
       <p>
         <a href="/resume">Go to resume intake</a>
@@ -21,17 +26,38 @@ export default function Home() {
         <div>
           <label htmlFor="resume">Resume</label>
           <br />
-          <textarea id="resume" name="resume" rows={10} cols={60} maxLength={20000} required />
+          <textarea
+            id="resume"
+            name="resume"
+            rows={10}
+            maxLength={20000}
+            required
+            style={fieldStyle}
+          />
         </div>
         <div>
           <label htmlFor="role">Role</label>
           <br />
-          <input id="role" name="role" type="text" maxLength={200} required />
+          <input
+            id="role"
+            name="role"
+            type="text"
+            maxLength={200}
+            required
+            style={fieldStyle}
+          />
         </div>
         <div>
           <label htmlFor="company">Company</label>
           <br />
-          <input id="company" name="company" type="text" maxLength={200} required />
+          <input
+            id="company"
+            name="company"
+            type="text"
+            maxLength={200}
+            required
+            style={fieldStyle}
+          />
         </div>
         {state.error ? <p role="alert">{state.error}</p> : null}
         <button type="submit" disabled={pending}>

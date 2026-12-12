@@ -9,8 +9,20 @@ interview advice.
 
 ## Status
 
-Scaffold stage. See [docs/PRD.md](docs/PRD.md) for scope, stack, and
-milestones. Milestones are tracked as issues in the WAY Linear project.
+End-to-end for the v1 flow. Submitting the form on `/` (resume + role +
+company) researches the company, generates interview questions, and builds
+talking points for each one, stores the result, and redirects to
+`/doc/<token>` where the whole prep doc is rendered as a shareable page.
+
+Everything is grounded and extractive: there is no LLM call anywhere in the
+pipeline, so no company fact, question, or talking point is invented. Company
+research quotes verbatim excerpts from real search results and cites each one;
+questions and talking points quote verbatim excerpts from the resume or from a
+cited research source. When research finds nothing — or finds only a
+disambiguation page — the doc says so explicitly instead of guessing.
+
+See [docs/PRD.md](docs/PRD.md) for scope, stack, and milestones. Milestones are
+tracked as issues in the WAY Linear project.
 
 ## Important: resume handling
 
@@ -39,9 +51,12 @@ candidate").
 
 ## Stack
 
-- Next.js (App Router), deployed on Vercel
+- Next.js 16 (App Router), deployed on Vercel
 - Neon (Postgres) for persistence (wired up; see Database below)
-- LLM access via the shared CliProxyAPI pool (not wired up yet)
+- Company/role research via a web search provider: Tavily when
+  `TAVILY_API_KEY` is set, otherwise the keyless Wikipedia provider
+- No LLM: questions and talking points are built from fixed templates plus
+  text quoted verbatim from the resume and the cited sources
 - Vitest for tests, ESLint (flat config) for linting
 
 ## Development commands
@@ -87,6 +102,39 @@ Each generated prep doc gets an unguessable UUIDv4 share token and is
 viewable at `/doc/<token>`. There are no accounts: anyone with the link can
 view the doc, and tokens that are not valid UUIDv4 are rejected without
 querying the database.
+
+## Running end to end locally
+
+The whole flow runs against a throwaway local Postgres — no cloud services and
+no API keys required.
+
+1. Start a local Postgres:
+
+   ```bash
+   docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
+   ```
+
+2. Put this in `.env.local` (it is gitignored; never commit a real connection
+   string):
+
+   ```
+   DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres
+   ```
+
+3. Apply the schema and start the app:
+
+   ```bash
+   npm run db:migrate
+   npm run dev
+   ```
+
+4. Open <http://localhost:3000> and submit the form with a resume, a role and a
+   company. You should be redirected to `/doc/<uuid>` with the generated doc.
+
+Company research uses the keyless Wikipedia provider by default. To use Tavily
+instead, set `TAVILY_API_KEY` in `.env.local` — it is read at request time and
+never logged. With neither configured the app still works: the research section
+reports that no provider was available rather than inventing anything.
 
 ## Contributing
 
