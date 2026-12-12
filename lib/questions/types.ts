@@ -54,3 +54,51 @@ export type QuestionSet = {
   /** Human-readable explanation of what was generated and what was missing. */
   notes: string[];
 };
+
+// ---------------------------------------------------------------------------
+// Talking points (WAY-123)
+// ---------------------------------------------------------------------------
+
+/**
+ * The four STAR beats a behavioral talking point is built from.
+ *
+ * A point labelled `null` is not part of a STAR arc at all — technical and
+ * company-fit talking points are plain bullets, and forcing them into STAR would
+ * be a claim about the shape of the candidate's story rather than a prompt.
+ */
+export type StarLabel = 'situation' | 'task' | 'action' | 'result';
+
+/**
+ * One thing the candidate could say, with the evidence it is drawn from.
+ *
+ * The same anti-fabrication rule as `GeneratedQuestion` applies: `text` is a fixed
+ * template, and every excerpt in `grounding` is a literal substring of the input it
+ * names. A prompt with no evidence (`grounding: []`) asks the candidate to supply
+ * the detail rather than asserting one.
+ */
+export type TalkingPoint = {
+  /** Which STAR beat this is, or `null` for a plain bullet. */
+  label: StarLabel | null;
+  /** The prompt shown to the candidate. */
+  text: string;
+  /** Evidence quoted by `text`. Empty when the resume supplied nothing. */
+  grounding: QuestionGrounding[];
+};
+
+/** The talking points for one generated question, in question order. */
+export type TalkingPointSet = {
+  /** Index into the `QuestionSet.questions` this set belongs to. */
+  questionIndex: number;
+  /** Echoed from that question, never re-derived. */
+  category: QuestionCategory;
+  /** `star` for behavioral questions, `bullets` for the rest. */
+  format: 'star' | 'bullets';
+  points: TalkingPoint[];
+};
+
+/** The full output of one talking-points run. */
+export type TalkingPointsResult = {
+  sets: TalkingPointSet[];
+  /** Human-readable explanation of what was quoted and what was missing. */
+  notes: string[];
+};

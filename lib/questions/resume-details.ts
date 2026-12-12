@@ -280,3 +280,90 @@ export function extractResumeDetails(text: string): ResumeDetails {
 
   return { achievements, skills: findSkills(source), experienceLines };
 }
+
+// ---------------------------------------------------------------------------
+// Talking-point helpers (WAY-123)
+// ---------------------------------------------------------------------------
+
+/**
+ * A numeric token: an optional currency symbol, digits (with thousands
+ * separators), an optional decimal part, an optional magnitude suffix and an
+ * optional percent sign. `match[0]` is sliced from the input, so the metric a
+ * talking point quotes is always verbatim.
+ */
+const NUMERIC_TOKEN = /[$€£]?\d[\d,]*(?:\.\d+)?[KkMm]?%?/;
+
+/**
+ * The heading a bullet sits under — the employer line a quoted achievement
+ * belongs to.
+ *
+ * Behavioral STAR prompts need a "where were you" beat, and the resume already
+ * answers it: the non-bullet line immediately above the bullet. Blank lines have
+ * no letters and are skipped, as are all-caps section headers (`EXPERIENCE`), which
+ * name a part of the document rather than a part of someone's history. Anything
+ * returned is a trimmed line of the input and therefore still a literal substring
+ * of the resume.
+ *
+ * @returns the heading, or `null` when nothing above the excerpt qualifies.
+ */
+export function findContextHeading(text: string, excerpt: string): string | null {
+  const source = typeof text === 'string' ? text : '';
+  const needle = typeof excerpt === 'string' ? excerpt : '';
+  if (needle.length === 0) return null;
+
+  const lines = source.split(/\r\n|\r|\n/);
+  const held = lines.findIndex((line) => line.includes(needle));
+  if (held < 0) return null;
+
+  for (let index = held - 1; index >= 0; index -= 1) {
+    const line = lines[index].trim();
+    if (BULLET_LINE.test(line)) continue;
+    if (!LETTER.test(line)) continue;
+    // An all-caps line is a section header ("EXPERIENCE", "SKILLS"), not an
+    // employer: it names a part of the document, not a part of the candidate's
+    // history.
+    if (line === line.toUpperCase()) continue;
+    return line;
+  }
+  return null;
+}
+
+/**
+ * The first numeric token in an excerpt, copied exactly (`40%`, `18`, `$1.2M`).
+ *
+ * @returns the metric, or `null` when the excerpt records no number at all.
+ */
+export function findMetric(excerpt: string): string | null {
+  const source = typeof excerpt === 'string' ? excerpt : '';
+  const match = NUMERIC_TOKEN.exec(source);
+  return match ? match[0] : null;
+}
+
+/**
+ * The quotable bullets that mention `term`, matched whole-term exactly as
+ * `findSkills` matches a tool — the same `termPattern`, the same `splitCandidates`
+ * pool, the same usability gate and the same clamp, so a talking point quotes the
+ * same run of characters a question would.
+ *
+ * @returns de-duplicated, clamped excerpts in document order.
+ */
+export function linesMentioning(text: string, term: string): string[] {
+  const source = typeof text === 'string' ? text : '';
+  const needle = typeof term === 'string' ? term.trim() : '';
+  // An empty term would match every candidate through the lookarounds, so it is
+  // rejected rather than treated as "mentions everything".
+  if (needle.length === 0) return [];
+
+  const pattern = termPattern(needle);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const candidate of splitCandidates(source)) {
+    if (!isUsable(candidate)) continue;
+    if (!pattern.test(candidate)) continue;
+    const excerpt = clampExcerpt(candidate);
+    if (seen.has(excerpt)) continue;
+    seen.add(excerpt);
+    out.push(excerpt);
+  }
+  return out;
+}

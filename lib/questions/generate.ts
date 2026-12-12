@@ -86,8 +86,12 @@ const ACHIEVEMENT_TEMPLATE = (excerpt: string): string =>
  * The grounding keeps the raw excerpt; only the sentence around it is sanitized. A
  * straight quote becomes an apostrophe so it cannot close the quotation early and
  * turn the rest of the sentence into a claim of ours.
+ *
+ * Exported because the talking-point step (WAY-123) quotes the same evidence inside
+ * the same kind of sentence, and two spellings of "safe to sit inside quotes" would
+ * eventually disagree.
  */
-function sanitizeForQuote(value: string): string {
+export function sanitizeForQuote(value: string): string {
   return value.replace(/\s+/g, ' ').replace(/"/g, "'").trim();
 }
 
@@ -110,8 +114,11 @@ function researchGrounding(fact: VerifiedFact): QuestionGrounding {
  * Re-check one grounding against the input it names. This is the anti-fabrication
  * gate: a candidate whose excerpt is not literally present is discarded before it
  * can become a question.
+ *
+ * Exported so the talking-point step (WAY-123) re-checks its own evidence with the
+ * identical rule rather than a parallel implementation that could drift.
  */
-function isGroundingVerbatim(
+export function isGroundingVerbatim(
   grounding: QuestionGrounding,
   resumeText: string,
   research: ResearchResult,
