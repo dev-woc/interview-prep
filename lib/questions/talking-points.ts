@@ -9,9 +9,9 @@
  * A talking point is therefore a fixed template with text dropped into it, and the
  * text comes from exactly two places:
  *
- *   1. The resume, via `extractResumeDetails`, `findContextHeading`, `findMetric`
- *      and `linesMentioning` — every one of which returns a literal substring of the
- *      resume text.
+ *   1. The resume, via `extractResumeDetails`, `findContextHeading`, `findMetric`,
+ *      `outcomeClause`, `leadingClause`, `siblingBullets` and `linesMentioning` —
+ *      every one of which returns a literal substring of the resume text.
  *   2. A research grounding the question *already* quotes. No research excerpt is
  *      introduced at this step; a fact is only ever repeated from the question that
  *      carries it, and `assertTalkingPointsVerbatim` re-checks that it is the same
@@ -21,6 +21,11 @@
  * ("the resume records no metric for this — state the outcome you can verify")
  * rather than padded with invented detail. A STAR arc is never completed with a made
  * up situation, task, action or result.
+ *
+ * A set does not repeat itself either: no resume excerpt is quoted by two beats of one
+ * STAR arc, nor by two points of one set. A Result that restated the Action would
+ * leave the arc with nothing to say about the outcome, and the same claim told twice
+ * reads as a second story when it is the same one.
  *
  * The function is pure and synchronous: no network, no database, no clock, no
  * randomness, and no logging. Resume text is runtime input only and is never logged
@@ -33,7 +38,10 @@ import {
   extractResumeDetails,
   findContextHeading,
   findMetric,
+  leadingClause,
   linesMentioning,
+  outcomeClause,
+  siblingBullets,
 } from './resume-details';
 import type { ResumeDetails } from './resume-details';
 import type {
@@ -54,6 +62,15 @@ export const MAX_POINTS = 4;
 
 /** The STAR arc, in the order a behavioral set must present it. */
 export const STAR_ORDER: readonly StarLabel[] = ['situation', 'task', 'action', 'result'];
+
+/**
+ * What counts as a claim rather than a name, for the no-repeat rule below. A skill
+ * token ("Kubernetes", "React") is a name the resume lists and may be mentioned in
+ * any number of answers; anything longer is a claim, and telling one twice is not a
+ * second story.
+ */
+const MIN_CLAIM_CHARS = 24;
+const MIN_CLAIM_WORDS = 4;
 
 const STAR_PREFIX: Record<StarLabel, string> = {
   situation: 'Situation:',
@@ -158,10 +175,17 @@ function researchGroundings(question: QuestionSet['questions'][number] | undefin
 /**
  * The four-beat STAR arc for a behavioral question.
  *
- * Situation quotes the employer heading above the bullet; task and action quote the
- * bullet itself; result quotes the metric if the bullet records one. A beat with no
- * evidence is emitted ungrounded and says so — the arc is always four points, but it
- * is never completed from model knowledge.
+ * Situation quotes the employer heading above the bullet. Action quotes the bullet,
+ * because that is the whole of what the candidate did. Task quotes the part of the
+ * bullet that says what was asked for — its opening clause, with the outcome clause
+ * held back for the Result beat; where the bullet opens with its own outcome and has
+ * no such clause, Task falls back to a sibling bullet from the same block, and
+ * failing that says the resume records no task. Result quotes the outcome clause
+ * (`cutting failed runs by 60%`) and the metric within it.
+ *
+ * The effect is that the three beats describing the work never quote the same run of
+ * text twice. A beat with no evidence is emitted ungrounded and says so — the arc is
+ * always four points, but it is never completed from model knowledge.
  */
 function buildStarSet(
   questionIndex: number,
@@ -196,19 +220,62 @@ function buildStarSet(
     return { questionIndex, category: 'behavioral', format: 'star', points };
   }
 
-  points.push(starPoint('task', `what you were asked to own — "${sanitizeForQuote(anchor)}"`, [resumeGrounding(anchor)]));
+  // ---------------------------------------------------------------- Task
+  // The bullet's own opening is the task it was asked for. It is quoted only when
+  // the outcome clause sits after it, so the Result beat below has a distinct run of
+  // text left to quote.
+  const lead = leadingClause(anchor);
+  if (lead !== null) {
+    points.push(starPoint('task', `what you were asked to own — "${sanitizeForQuote(lead)}"`, [resumeGrounding(lead)]));
+  } else {
+    // No opening to quote, so the nearest thing the candidate actually wrote is the
+    // next claim in the same block of bullets. It is never the anchor itself.
+    const sibling = siblingBullets(resumeText, anchor).find(
+      (excerpt) => !used.has(excerpt) && excerpt !== anchor,
+    );
+    if (sibling !== undefined) {
+      used.add(sibling);
+      points.push(
+        starPoint(
+          'task',
+          `the same role also records "${sanitizeForQuote(sibling)}" — say what you were asked to own.`,
+          [resumeGrounding(sibling)],
+        ),
+      );
+    } else {
+      points.push(
+        starPoint('task', 'the resume records no task for this — state what you were asked to own.', []),
+      );
+    }
+  }
+
+  // -------------------------------------------------------------- Action
   points.push(starPoint('action', `the steps you took — "${sanitizeForQuote(anchor)}"`, [resumeGrounding(anchor)]));
 
+  // -------------------------------------------------------------- Result
+  const outcome = outcomeClause(anchor);
   const metric = findMetric(anchor);
   if (metric === null) {
     // No number in the bullet, so no claim about the outcome is supportable.
     points.push(starPoint('result', 'the resume records no metric for this — state the outcome you can verify.', []));
+  } else if (outcome === null || outcome === anchor) {
+    // The number is the last thing the bullet says ("Cut infrastructure costs by
+    // 20%"), so its outcome clause is the whole bullet — which the Action beat is
+    // already quoting. The metric is the one piece of evidence left that the arc has
+    // not used, and quoting it twice would tell the candidate's story once.
+    points.push(
+      starPoint(
+        'result',
+        `the resume records ${sanitizeForQuote(metric)} — name what that changed, and how it was measured.`,
+        [resumeGrounding(metric)],
+      ),
+    );
   } else {
     points.push(
       starPoint(
         'result',
-        `the resume records ${metric} — say what changed, quoting "${sanitizeForQuote(anchor)}"`,
-        [resumeGrounding(anchor), resumeGrounding(metric)],
+        `the resume records ${sanitizeForQuote(metric)} — "${sanitizeForQuote(outcome)}"`,
+        [resumeGrounding(outcome), resumeGrounding(metric)],
       ),
     );
   }
@@ -247,7 +314,10 @@ function buildTechnicalSet(
       grounding: [resumeGrounding(askedSkill)],
     });
 
-    for (const excerpt of linesMentioning(resumeText, askedSkill).slice(0, 2)) {
+    for (const excerpt of linesMentioning(resumeText, askedSkill)
+      .filter((line) => !used.has(line))
+      .slice(0, 2)) {
+      used.add(excerpt);
       points.push(quotedBullet(`Bring up your ${sanitizeForQuote(askedSkill)} work —`, excerpt));
     }
   }
@@ -466,6 +536,73 @@ const NO_RESEARCH: ResearchResult = {
 };
 
 /**
+ * The resume excerpts a point quotes. A skill token is a name, not a claim, so it is
+ * deliberately included: repeating "TypeScript" is not a story told twice.
+ */
+function pointResumeExcerpts(point: TalkingPoint): string[] {
+  return point.grounding
+    .filter((grounding) => grounding.kind === 'resume')
+    .map((grounding) => grounding.excerpt);
+}
+
+/**
+ * A story cannot be told twice.
+ *
+ * In a STAR arc the three beats that describe the work — Task, Action and Result —
+ * must quote pairwise disjoint excerpts, because a Result that restates the Action
+ * is one talking point wearing two labels and leaves the arc with nothing to say
+ * about the outcome. Situation is exempt: it answers "where were you", which is a
+ * different question from "what did you do", and a heading that also appears inside
+ * a bullet is not a repetition of the story.
+ *
+ * In a `bullets` set the same rule covers every point, applied to claims only: a
+ * skill token ("Kubernetes") is a name the resume lists and may be mentioned in any
+ * number of answers, while a run of prose told twice is padding rather than a second
+ * story.
+ *
+ * Only quotes `isGroundingVerbatim` already accepted are inspected, because an
+ * excerpt absent from the resume is a violated invariant of its own and is reported
+ * as such above.
+ */
+function assertNoRepeatedExcerpt(entry: TalkingPointSet, resumeText: string): void {
+  const starBeats: readonly (StarLabel | null)[] = ['task', 'action', 'result'];
+  const seen = new Map<string, number>();
+
+  for (const [index, point] of entry.points.entries()) {
+    if (entry.format === 'star' && !starBeats.includes(point.label)) continue;
+
+    for (const excerpt of pointResumeExcerpts(point)) {
+      if (!resumeText.includes(excerpt)) continue;
+      if (entry.format === 'bullets' && !isClaimExcerpt(excerpt)) continue;
+
+      const first = seen.get(excerpt);
+      if (first !== undefined) {
+        throw new Error(
+          `talking point invariant violated: resume excerpt "${excerpt}" is quoted by beat ${first} and beat ${index}`,
+        );
+      }
+      seen.set(excerpt, index);
+    }
+  }
+}
+
+/**
+ * Whether an excerpt is a claim rather than a bare skill token.
+ *
+ * A skill is a name the resume lists ("Kubernetes") and may be mentioned in any
+ * number of answers; a claim is a run of prose, and telling it twice is padding
+ * rather than a second story. The boundary is the length/word gate the rest of the
+ * module already applies to a candidate excerpt, so a quoted claim is recognised
+ * here exactly as the extractor recognised it.
+ */
+function isClaimExcerpt(excerpt: string): boolean {
+  return (
+    excerpt.length >= MIN_CLAIM_CHARS &&
+    excerpt.split(/\s+/).filter((word) => word.length > 0).length >= MIN_CLAIM_WORDS
+  );
+}
+
+/**
  * Internal invariant self-check, mirroring `assertGroundingIsVerbatim` in the
  * question step. This throws rather than passing silently — a violated invariant
  * means a talking point is quoting something its source never said, or a STAR arc is
@@ -479,6 +616,9 @@ const NO_RESEARCH: ResearchResult = {
  * the question it belongs to already quoted, character for character. That step can
  * only pass a fact the WAY-122 generator already verified against its snippet, so it
  * is the strongest check available without re-plumbing the research result through.
+ *
+ * Finally, no set may quote the same resume excerpt in two of its points — see
+ * `assertNoRepeatedExcerpt`.
  */
 function assertTalkingPointsVerbatim(
   result: TalkingPointsResult,
@@ -510,6 +650,8 @@ function assertTalkingPointsVerbatim(
     } else if (entry.points.some((point) => point.label !== null)) {
       throw new Error('talking point invariant violated: a non-STAR set carries a STAR label');
     }
+
+    assertNoRepeatedExcerpt(entry, resumeText);
 
     for (const point of entry.points) {
       if (point.text.trim().length === 0) {
