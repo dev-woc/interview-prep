@@ -97,57 +97,65 @@ export default function Home() {
 
       <IntakeTabs current="paste" />
 
-      <form action={formAction} onSubmit={handleSubmit} className="card">
-        <div className="field">
-          <label htmlFor="resume" className="label">
-            Resume
-          </label>
-          <ResumeTextarea
-            placeholder="Paste the plain text of your resume here…"
-            inputRef={resumeRef}
-            defaultValue={state.values?.resume ?? ''}
-            invalid={Boolean(fieldErrors.resume)}
-            errorId="resume-error"
-          />
-          <FieldError id="resume-error" message={fieldErrors.resume} />
-        </div>
-        <div className="field">
-          <label htmlFor="role" className="label">
-            Role
-          </label>
-          <input
-            ref={roleRef}
-            id="role"
-            name="role"
-            type="text"
-            maxLength={200}
-            required
-            defaultValue={state.values?.role ?? ''}
-            {...describe('role')}
-            className="control"
-            placeholder="e.g. Senior Frontend Engineer"
-          />
-          <FieldError id="role-error" message={fieldErrors.role} />
-        </div>
-        <div className="field">
-          <label htmlFor="company" className="label">
-            Company
-          </label>
-          <input
-            ref={companyRef}
-            id="company"
-            name="company"
-            type="text"
-            maxLength={200}
-            required
-            defaultValue={state.values?.company ?? ''}
-            {...describe('company')}
-            className="control"
-            placeholder="e.g. Acme Inc."
-          />
-          <FieldError id="company-error" message={fieldErrors.company} />
-        </div>
+      <form action={formAction} onSubmit={handleSubmit} className="card" aria-busy={pending ? true : undefined}>
+        <fieldset disabled={pending} className="fieldset-reset">
+          <div className="field">
+            <label htmlFor="resume" className="label">
+              Resume
+            </label>
+            <ResumeTextarea
+              placeholder="Paste the plain text of your resume here…"
+              inputRef={resumeRef}
+              defaultValue={state.values?.resume ?? ''}
+              invalid={Boolean(fieldErrors.resume)}
+              errorId="resume-error"
+            />
+            <FieldError id="resume-error" message={fieldErrors.resume} />
+          </div>
+          <div className="field">
+            <label htmlFor="role" className="label">
+              Role
+            </label>
+            <input
+              ref={roleRef}
+              id="role"
+              name="role"
+              type="text"
+              maxLength={200}
+              required
+              defaultValue={state.values?.role ?? ''}
+              {...describe('role')}
+              className="control"
+              placeholder="e.g. Senior Frontend Engineer"
+            />
+            <FieldError id="role-error" message={fieldErrors.role} />
+          </div>
+          <div className="field">
+            <label htmlFor="company" className="label">
+              Company
+            </label>
+            <input
+              ref={companyRef}
+              id="company"
+              name="company"
+              type="text"
+              maxLength={200}
+              required
+              defaultValue={state.values?.company ?? ''}
+              {...describe('company')}
+              className="control"
+              placeholder="e.g. Acme Inc."
+            />
+            <FieldError id="company-error" message={fieldErrors.company} />
+          </div>
+        </fieldset>
         <FormAlert message={alertMessage} />
+        {pending ? (
+          <p className="pending-text">
+            <span className="spinner" aria-hidden="true" />
+            Researching company&hellip;
+          </p>
+        ) : null}
         <button type="submit" disabled={pending} className="btn btn--primary">
           {pending ? 'Generating…' : 'Generate prep doc'}
         </button>

@@ -190,7 +190,7 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
         Enter the role and company. The resume text {editable ? 'below' : 'above'}{' '}
         is sent with this request only; it is not saved to your browser.
       </p>
-      <form action={formAction} onSubmit={handleSubmit}>
+      <form action={formAction} onSubmit={handleSubmit} aria-busy={pending ? true : undefined}>
         {editable ? (
           <>
             <p id="resume-limit-warning" role="status" className="alert alert--warning">
@@ -207,6 +207,7 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 rows={16}
+                readOnly={pending}
                 aria-describedby={`resume-limit-warning generate-resume-count${resumeError ? ' generate-resume-error' : ''}`}
                 aria-invalid={over || Boolean(resumeError)}
                 className="control"
@@ -220,7 +221,7 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
         ) : (
           <input type="hidden" name="resume" value={draft} />
         )}
-        <fieldset disabled={over} className="fieldset-reset">
+        <fieldset disabled={over || pending} className="fieldset-reset">
           <div className="field">
             <label htmlFor="generate-role" className="label">
               Role
@@ -261,6 +262,12 @@ export function GenerateFromResume({ resumeText }: { resumeText: string }) {
           </div>
           {/* Always-mounted alert region (inside FormAlert), so a change is announced. */}
           <FormAlert message={alertMessage} />
+          {pending ? (
+            <p className="pending-text">
+              <span className="spinner" aria-hidden="true" />
+              Researching company&hellip;
+            </p>
+          ) : null}
 
           <button
             type="submit"
